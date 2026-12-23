@@ -1,5 +1,7 @@
 # Neverseen Co-op
 
+![Neverseen Co-op](docs/banner.png)
+
 An unofficial co-op mod for **Swords & Souls: Neverseen** (Windows, Steam version).
 
 [Po polsku](#po-polsku)
@@ -7,6 +9,11 @@ An unofficial co-op mod for **Swords & Souls: Neverseen** (Windows, Steam versio
 Everyone makes their own hero. Gold, home, camp, town and map progress are shared. You can be in different places on the island and meet up for fights.
 
 > **Early version.** It was tested with two copies of the game on one computer. A real Steam invitation between two accounts, and 3–4 real players, have not been tested yet.
+
+| | |
+|---|---|
+| ![Two heroes in one fight](docs/fight.png) | ![The shared island](docs/town.png) |
+| ![An invitation to a fight](docs/invitation.png) | ![Hosting or joining a game](docs/play-together.png) |
 
 ## Features
 
