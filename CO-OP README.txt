@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 1.1.0
+NEVERSEEN CO-OP 2.0.0
 Co-op mod for Swords & Souls: Neverseen (Windows, Steam version)
 
 
@@ -13,7 +13,8 @@ INSTALLATION
 4. Start the game through Steam as usual. The first start takes a bit longer.
 5. The title screen now has a "PLAY TOGETHER (CO-OP)" button.
 
-Every player needs the game and the mod.
+Every player needs the game and the same version of the mod. Version 2.0 does
+not play together with 1.x. When you update, replace all files.
 
 
 PLAYING THROUGH STEAM
@@ -36,11 +37,39 @@ HOW IT WORKS
 - Shared: gold, home, camp, town and progress on the map.
 - You can be in different places on the island.
 - When someone picks a fight on the map, the others get an invitation:
-  F7 joins, F8 declines.
+  Y joins, N declines.
 - The more players in a fight, the stronger the enemies.
 - F6 opens the co-op menu. SETTINGS there has the language and the enemy
   strength. In co-op the host's enemy strength counts for everyone.
 - Co-op uses separate saves. Your normal saves stay untouched.
+
+
+IN A FIGHT
+
+- When a friend has fallen, Y helps them up. Everyone can do that once per
+  fight, and it takes their turn.
+- After a fight you see who dealt the most damage and who defeated the most
+  enemies.
+- Lost the connection, or the game closed? Connect again. If the fight is
+  still going on, Y takes you back into it.
+
+
+TOGETHER ON THE ISLAND
+
+- F5 opens the quick messages, such as "Come and fight!".
+  Click one or press a key from 1 to 8.
+- F6 > GIFT: give a friend a potion, clover, coupon or pet food.
+  Weapons and armour cannot be handed over.
+- F6 > DUEL: one against one, without potions. Nothing is at stake, because
+  the gold is shared. The game counts the wins. Whoever runs away loses.
+- F6 > RECORDS: the best training results of the whole party.
+
+
+NEW VERSIONS
+
+When the game starts, the mod asks GitHub for the newest version number and
+shows a button if there is a newer one. It downloads nothing by itself and
+sends nothing about you. You can switch this off in F6 > SETTINGS.
 
 
 LANGUAGE

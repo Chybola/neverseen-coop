@@ -8,21 +8,27 @@ An unofficial co-op mod for **Swords & Souls: Neverseen** (Windows, Steam versio
 
 Everyone makes their own hero. Gold, home, camp, town and map progress are shared. You can be in different places on the island and meet up for fights.
 
-> **Early version.** It was tested with two copies of the game on one computer. A real Steam invitation between two accounts, and 3–4 real players, have not been tested yet.
+> **Early version.** It was tested with two and three copies of the game on one computer. A real Steam invitation between two accounts, and 3–4 real players, have not been tested yet.
 
 | | |
 |---|---|
 | ![Two heroes in one fight](docs/fight.png) | ![The shared island](docs/town.png) |
-| ![An invitation to a fight](docs/invitation.png) | ![Hosting or joining a game](docs/play-together.png) |
-
-The pictures show version 1.0. Since 1.1 the menu is on F6, and F7 / F8 answer an invitation.
+| ![A duel between two players](docs/duel.png) | ![Helping a fallen friend up](docs/help-up.png) |
+| ![Who did what in a fight](docs/result.png) | ![The party window](docs/party.png) |
 
 ## Features
 
 - Play through **Steam invitations**, on a **LAN**, or over Radmin VPN / Hamachi. Up to 4 players.
 - Each hero has their own stats, skills and items.
-- Someone picks a fight, the others get an invitation: **F7** joins, **F8** declines.
+- Someone picks a fight, the others get an invitation: **Y** joins, **N** declines.
 - Enemies get stronger with every extra player in the fight. The host can change how much.
+- **Help a fallen friend up** (Y): once per fight, instead of your turn.
+- **Come back into a running fight** after you lost the connection or the game closed.
+- After a fight you see who dealt the most damage and defeated the most enemies.
+- **Duels** between two players, without potions and with nothing at stake but the win.
+- **Quick messages** (F5), such as "Come and fight!". Everyone reads them in their own language.
+- **Gifts**: hand over potions, clovers, coupons and pet food from your backpack.
+- **Training records** of the whole party, and a note when somebody beats yours.
 - **F6** opens the co-op menu, with the settings for language and enemy strength.
 - Co-op uses separate saves. Your solo saves stay untouched.
 - Polish on a Polish Windows, English everywhere else.
@@ -35,7 +41,7 @@ The pictures show version 1.0. Since 1.1 the menu is on F6, and F7 / F8 answer a
 4. Extract everything from the zip into that folder, next to `Swords & Souls Neverseen.exe`.
 5. Start the game through Steam. The title screen has a new **PLAY TOGETHER (CO-OP)** button.
 
-Every player needs the game and the mod. For LAN games, allow the game in Windows Firewall (TCP 26950, UDP 26951).
+Every player needs the game and the same version of the mod: 2.0 does not play together with 1.x. For LAN games, allow the game in Windows Firewall (TCP 26950, UDP 26951).
 
 To uninstall, delete `BepInEx`, `winhttp.dll`, `doorstop_config.ini` and the mod's text files from the game folder.
 
@@ -51,7 +57,13 @@ Everything is also in `BepInEx\config\neverseen.coop.cfg`, which appears after t
 | `ZycieWrogowNaGracza` | `100` | Extra enemy health per additional player, in percent |
 | `SilaWrogowNaGracza` | `20` | Extra enemy damage per additional player, in percent |
 | `MenuKey` | `F6` | Key that opens the co-op menu |
+| `MessageKey` | `F5` | Key that opens the quick messages |
+| `LookForUpdates` | `true` | Look for a newer version when the game starts |
 | `Port` | `26950` | TCP port for LAN games |
+
+## Looking for new versions
+
+When the game starts, the mod asks GitHub for the number of the newest version. If there is a newer one, the title screen shows a button that opens the download page. The mod sends nothing about you or your game, and it never downloads anything by itself. You can switch this off in **F6 > SETTINGS**.
 
 ## Known problems
 
@@ -82,7 +94,9 @@ Nieoficjalny mod co-op do **Swords & Souls: Neverseen** (Windows, wersja ze Stea
 
 Każdy tworzy własnego bohatera. Złoto, dom, obóz, miasteczko i postęp na mapie są wspólne. Możecie być w różnych miejscach na wyspie i spotykać się na walkach.
 
-> **Wczesna wersja.** Sprawdzona na dwóch kopiach gry na jednym komputerze. Prawdziwe zaproszenie Steam między dwoma kontami i gra w 3–4 osoby nie były jeszcze sprawdzone.
+**Nowości w 2.0:** podnoszenie poległego kolegi (Y), powrót do trwającej walki po zerwaniu połączenia, podsumowanie walki, pojedynki 1 na 1, szybkie wiadomości (F5), prezenty, rekordy treningów i informacja o nowej wersji moda.
+
+> **Wczesna wersja.** Sprawdzona na dwóch i trzech kopiach gry na jednym komputerze. Prawdziwe zaproszenie Steam między dwoma kontami i gra w 3–4 osoby nie były jeszcze sprawdzone.
 
 **Instalacja**
 
@@ -92,4 +106,4 @@ Każdy tworzy własnego bohatera. Złoto, dom, obóz, miasteczko i postęp na ma
 4. Wypakuj całą zawartość zipa do tego folderu, obok `Swords & Souls Neverseen.exe`.
 5. Włącz grę przez Steam. W menu głównym pojawi się przycisk **GRAJ RAZEM (CO-OP)**.
 
-Każdy gracz potrzebuje gry i moda. Dokładna instrukcja: [INSTRUKCJA CO-OP.txt](INSTRUKCJA%20CO-OP.txt).
+Każdy gracz potrzebuje gry i tej samej wersji moda: 2.0 nie połączy się z 1.x. Przy starcie mod pyta GitHub o numer najnowszej wersji, wyłączysz to w **F6 > USTAWIENIA**. Dokładna instrukcja: [INSTRUKCJA CO-OP.txt](INSTRUKCJA%20CO-OP.txt).

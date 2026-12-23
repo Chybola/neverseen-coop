@@ -133,6 +133,13 @@ namespace NeverseenCoop
         }
     }
 
+    /// <summary>On closing, the game destroys its scenes here, often before our own OnApplicationQuit has run.</summary>
+    [HarmonyPatch(typeof(Zenject.ProjectKernel), "OnApplicationQuit")]
+    internal static class ClosingPatch
+    {
+        private static void Prefix() { Plugin.Closing = true; }
+    }
+
     [HarmonyPatch(typeof(CombatManager), "OnDestroy")]
     internal static class ArenaGonePatch
     {
@@ -245,6 +252,15 @@ namespace NeverseenCoop
             if (!Battle.On || !Battle.Current.Duel || !ItemHelper.IsItem(id.ToString())) return true;
             __result = false;
             return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(CombatUI), "FixedUpdate")]
+    internal static class DuelBackPatch
+    {
+        private static void Postfix(CombatUI __instance)
+        {
+            if (Battle.On && Battle.Current.Duel) __instance.ButtonBack.TargetScene = Battle.Current.Home;
         }
     }
 

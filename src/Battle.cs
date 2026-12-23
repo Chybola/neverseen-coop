@@ -162,6 +162,8 @@ namespace NeverseenCoop
 
         public readonly BattleSetup Setup;
         public readonly List<byte> Party;
+        /// <summary>Where the back button leads. After a duel that is the place we came from.</summary>
+        public readonly ScenesId Home;
         public CombatManager Manager { get; private set; }
         public bool Built { get; private set; }
         public bool Over;
@@ -208,6 +210,9 @@ namespace NeverseenCoop
             Party = new List<byte>(setup.Party);
             leader = setup.Leader;
             Returning = setup.Returning;
+            if (!Duel) Home = setup.Location == "Town" ? ScenesId.Town : ScenesId.Map;
+            else if (Game.Scene == ScenesId.Combat && Battle.Current != null) Home = Battle.Current.Home;
+            else Home = Game.Scene == ScenesId.Map ? ScenesId.Map : ScenesId.Town;
             giveUpAt = Time.realtimeSinceStartup + 60f;
         }
 
@@ -489,7 +494,7 @@ namespace NeverseenCoop
 
         public void Update()
         {
-            if (sentAway && !ScenesManager.Transitioning) { sentAway = false; Game.Navigate(ScenesId.Map); }
+            if (sentAway && !ScenesManager.Transitioning) { sentAway = false; Game.Navigate(Home); }
             if (Over && IsLeader) CloseDoor();
             if (Over || Manager == null) { WaitingFor = null; return; }
             if (Returning)
@@ -927,7 +932,7 @@ namespace NeverseenCoop
             if (Over) return;
             if (IsLeader) CloseDoor(); // The next leader opens it again.
             // Whoever closes the whole game may still come back into the fight, so for the others that is a lost connection.
-            if (Duel || !Overlay.Quitting) Announce(Msg.Leave, w => w.Write(Session.Me));
+            if (Duel || !Plugin.Closing) Announce(Msg.Leave, w => w.Write(Session.Me));
             if (Duel && rival != null) Duels.Count(rivalName, false);
         }
 
@@ -938,6 +943,7 @@ namespace NeverseenCoop
             wantBack.Remove(id);
             if (id == arriving) { arriving = Nobody; arrived = false; }
             if (!Party.Remove(id)) return;
+            Plugin.Log.LogInfo("Player " + id + (lost ? " lost the connection to the fight" : " left the fight"));
             if (Returning)
             {
                 if (Built && id == Session.Me) GiveUpReturning(Txt.T("Walka skończyła się przed Twoim powrotem", "The fight ended before you got back"));

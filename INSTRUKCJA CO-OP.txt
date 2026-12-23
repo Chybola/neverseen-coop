@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 1.1.0
+NEVERSEEN CO-OP 2.0.0
 Mod do wspólnej gry w Swords & Souls: Neverseen (Windows, wersja ze Steama)
 
 
@@ -12,7 +12,8 @@ INSTALACJA
 4. Uruchom grę normalnie przez Steam. Pierwszy start trwa trochę dłużej.
 5. Na ekranie tytułowym pojawi się przycisk "GRAJ RAZEM (CO-OP)".
 
-Każdy gracz musi mieć grę i tę samą wersję moda.
+Każdy gracz musi mieć grę i tę samą wersję moda. Wersja 2.0 nie połączy się z 1.x.
+Przy zmianie starszej wersji na nową zamień wszystkie pliki.
 
 
 GRA PRZEZ STEAM
@@ -35,11 +36,38 @@ JAK TO DZIAŁA
 - Wspólne są: złoto, dom, obóz, miasteczko i postęp na mapie.
 - Możecie być w różnych miejscach wyspy.
 - Gdy ktoś wybierze walkę na mapie, reszta dostaje zaproszenie:
-  F7 dołącza, F8 odmawia.
+  Y dołącza, N odmawia.
 - Im więcej osób w walce, tym silniejsi przeciwnicy.
+- Gracie na oddzielnych zapisach. Zwykłe zapisy zostają nietknięte.
 - F6 otwiera menu co-op. W USTAWIENIACH zmienisz język i siłę wrogów.
   We wspólnej grze liczy się siła wrogów ustawiona przez hosta.
-- Gracie na oddzielnych zapisach. Zwykłe zapisy zostają nietknięte.
+
+
+W WALCE
+
+- Gdy kolega padnie, Y go podnosi. Każdy może to zrobić raz na walkę
+  i traci na to swoją turę.
+- Po walce widać, kto zadał najwięcej obrażeń i kto pokonał najwięcej wrogów.
+- Zerwało połączenie albo gra się zamknęła? Połącz się jeszcze raz.
+  Jeśli walka nadal trwa, Y wraca do niej.
+
+
+RAZEM NA WYSPIE
+
+- F5 otwiera szybkie wiadomości, na przykład "Chodź na walkę!".
+  Wybierz myszką albo klawiszem od 1 do 8.
+- F6 > PREZENT: daj koledze miksturę, koniczynę, kupon albo jedzenie dla zwierzaka.
+  Broni i pancerza nie da się przekazać.
+- F6 > POJEDYNEK: walka 1 na 1, bez mikstur. Nie ma stawki, bo złoto jest wspólne.
+  Gra liczy wygrane. Kto ucieknie, ten przegrywa.
+- F6 > REKORDY: najlepsze wyniki treningów całej drużyny.
+
+
+NOWE WERSJE
+
+Przy starcie mod pyta GitHub o numer najnowszej wersji i pokazuje przycisk,
+gdy jest nowsza. Niczego sam nie pobiera i nie wysyła danych o Tobie.
+Wyłączysz to w F6 > USTAWIENIA.
 
 
 JĘZYK

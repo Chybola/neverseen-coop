@@ -7,6 +7,7 @@ using SGlibrary.Animation;
 using SGlibrary.UI;
 using Steamworks;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace NeverseenCoop
@@ -94,7 +95,6 @@ namespace NeverseenCoop
         }
 
         public static void Quit() { quitting = true; }
-        public static bool Quitting { get { return quitting; } }
 
         public static void OnSessionEnded()
         {
@@ -196,6 +196,17 @@ namespace NeverseenCoop
             ShowNotes();
         }
 
+        /// <summary>Letters typed into a text field, such as the name of a new hero, are no answers.</summary>
+        private static bool Writing
+        {
+            get
+            {
+                GameObject on = EventSystem.current == null ? null : EventSystem.current.currentSelectedGameObject;
+                InputField field = on == null ? null : on.GetComponent<InputField>();
+                return field != null && field.isFocused;
+            }
+        }
+
         private static void Keys(Func<KeyCode, bool> pressed)
         {
             if (pressed(Plugin.MessageKey)) Saying = !saying && CanTalk;
@@ -204,9 +215,10 @@ namespace NeverseenCoop
             if (Lobby.Invited == null)
             {
                 if (pressed(Plugin.MenuKey)) IsOpen = !open;
+                else if (Writing) return;
                 else if (pressed(Plugin.JoinKey) && Battle.On) { Battle.Current.ToggleRaise(); Refresh(); }
             }
-            else if (!Lobby.Accepted) // The menu stays closed meanwhile, or it would jump up after the answer.
+            else if (!Lobby.Accepted && !Writing) // The menu stays closed meanwhile, or it would jump up after the answer.
             {
                 if (pressed(Plugin.JoinKey)) { Lobby.Accept(); Refresh(); }
                 else if (pressed(Plugin.DeclineKey)) { Lobby.Decline(); Refresh(); }
@@ -540,7 +552,7 @@ namespace NeverseenCoop
                 Ui.Picture(row, "Slot", Color.white);
                 Ui.Icon(Ui.Node(row, "Icon", 14f, 9f, 64f, 64f), ItemHelper.GetSprite(it));
                 Ui.Write(Ui.Node(row, "Name", 98f, 0f, 340f, 82f), Gifts.NameOf(it), 30, Ui.Pale, Ui.Look.Bold, TextAnchor.MiddleLeft);
-                Ui.Write(Ui.Node(row, "Count", 440f, 0f, 120f, 82f), Txt.T("masz ", "you have ") + count, 25, count > 0 ? Ui.Gold : Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleRight);
+                Ui.Write(Ui.Node(row, "Count", 440f, 0f, 120f, 82f), Txt.T("masz ", "you have ") + count, 25, count > 0 ? Ui.Gold : Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleRight);
                 UiButton give = Ui.Button(RightEnd(row, 130f, 62f), Txt.T("DAJ", "GIVE"), "ButtonRed", 28, Do(delegate { Gifts.Give(to, it); }));
                 if (count < 1) give.Off();
             }

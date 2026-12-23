@@ -194,6 +194,8 @@ namespace NeverseenCoop
                 else if (rival != null) rival.Win();
                 m.ui.DisplayResult(won, false);
                 m.ui.DisplayButtonResult(won);
+                m.ui.ButtonContinue.TargetScene = m.ui.ButtonGoMap.TargetScene = Home;
+                m.ui.goMapLoc.SetTerm("Combat/Result/To" + Home);
                 m.ui.ButtonRetry.Disable(); // It would start an ordinary stage.
             }, false);
         }

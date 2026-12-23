@@ -28,8 +28,8 @@ namespace NeverseenCoop
         public const int DiscoveryPort = 26951;
         /// <summary>The most that enemies can gain per extra player; 5 means 500 percent.</summary>
         public const float MostExtra = 5f;
-        /// <summary>F7 always means yes: to an invitation, and during a fight to helping a fallen friend up.</summary>
-        public const KeyCode JoinKey = KeyCode.F7, DeclineKey = KeyCode.F8;
+        /// <summary>Yes and no, to an invitation; yes also helps a fallen friend up during a fight. The game itself uses neither key.</summary>
+        public const KeyCode JoinKey = KeyCode.Y, DeclineKey = KeyCode.N;
 
         public static ManualLogSource Log;
         public static readonly SteamInvites Invites = new SteamInvites();
@@ -40,6 +40,10 @@ namespace NeverseenCoop
         private static ConfigEntry<KeyCode> menuKey, messageKey;
         private static ConfigEntry<bool> lookForUpdates;
         private static Plugin instance;
+
+        /// <summary>The whole game is being closed, not just a fight left.</summary>
+        public static bool Closing;
+
 
         public static int Port { get { return port.Value; } }
         public static float EnemyHealth
@@ -116,6 +120,7 @@ namespace NeverseenCoop
 
         private void OnApplicationQuit()
         {
+            Closing = true;
             Overlay.Quit();
             SaveProfile.SaveBeforeLeaving();
             Session.Close(null);
