@@ -1,0 +1,230 @@
+using System.Collections.Generic;
+using System.IO;
+using Combat;
+using Map;
+using SGlibrary;
+using UnityEngine;
+using resources;
+
+namespace NeverseenCoop
+{
+    /// <summary>Gathers players before a fight: whoever picks a stage invites the others, who may join or keep doing their own thing.</summary>
+    public static class Lobby
+    {
+        public enum Answer { Waiting, Joined, Declined }
+
+        public class Invitation
+        {
+            public byte Leader;
+            public int Id;
+            public string Title;
+            public string Location;
+            public int Level;
+        }
+
+        private static bool passing;
+        private static int counter;
+        private static string location;
+
+        /// <summary>We picked a stage and are waiting for the others.</summary>
+        public static bool Gathering { get; private set; }
+        public static int Id { get; private set; }
+        public static string Title { get; private set; }
+        public static readonly SortedDictionary<byte, Answer> Answers = new SortedDictionary<byte, Answer>();
+
+        /// <summary>Somebody invites us.</summary>
+        public static Invitation Invited { get; private set; }
+        public static bool Accepted { get; private set; }
+
+        public static void Reset()
+        {
+            Gathering = false;
+            Answers.Clear();
+            Invited = null;
+            Accepted = false;
+        }
+
+        /// <summary>Changes the scene without asking the others again.</summary>
+        public static void Navigate(ScenesId scene)
+        {
+            passing = true;
+            try { Game.Navigate(scene); }
+            finally { passing = false; }
+        }
+
+        /// <summary>Called whenever the game wants to change the scene. Returns false when the fight has to wait for the lobby.</summary>
+        public static bool AllowNavigation(ScenesId scene)
+        {
+            if (passing || scene != ScenesId.Combat || !Session.Active || ScenesManager.Transitioning || !Game.InWorld) return true;
+            if (Gathering) return false;
+            // Picking the very stage we are invited to (both press "Retry" after a defeat) means joining, not a second party.
+            if (Invited != null && Invited.Location == Game.Save.stagesState.Location) { Accept(); return false; }
+            List<byte> free = new List<byte>();
+            string busy = null;
+            foreach (PlayerInfo p in Session.Players.Values)
+            {
+                if (p.Id == Session.Me || !p.HasHero) continue;
+                if (p.CanJoin) free.Add(p.Id);
+                else busy = p.Name;
+            }
+            if (free.Count == 0)
+            {
+                if (busy != null) Overlay.Toast(busy + Txt.T(" jest zajęty, walczysz bez niego", " is busy, you fight alone"), false);
+                return true;
+            }
+            StagesState stages = Game.Save.stagesState;
+            location = stages.Location;
+            int level;
+            if (location == "Town")
+            {
+                Title = Loc.Get("Interface/PopUp/Endless/Stage") + " " + (Game.Save.endlessState.StageIndex + 1);
+                level = 0;
+            }
+            else
+            {
+                Title = stages.stagesData.Get(location).TitleLocalized;
+                level = stages.GetEnemyLevel(location);
+            }
+            Id = (Session.Me + 1) * 100000 + ++counter;
+            Answers.Clear();
+            foreach (byte id in free) Answers[id] = Answer.Waiting;
+            Gathering = true;
+            foreach (byte id in free) Session.Send(Msg.Invite, id, w => { w.Write(Id); w.Write(Title); w.Write(location); w.Write(level); });
+            Decline(); // After our own invitation, so that the other side still counts as gathering when it arrives.
+            return false;
+        }
+
+        public static void Cancel()
+        {
+            if (!Gathering) return;
+            Gathering = false;
+            Session.Send(Msg.InviteCancel, Session.All, w => w.Write(Id));
+        }
+
+        /// <summary>Starts the fight with everyone who has joined so far.</summary>
+        public static void StartFight()
+        {
+            if (!Gathering) return;
+            Gathering = false;
+            BattleSetup setup = new BattleSetup
+            {
+                Id = Id, Leader = Session.Me, Location = location, EndlessIndex = Game.Save.endlessState.StageIndex,
+                HpPerPlayer = Plugin.EnemyHealth, PowerPerPlayer = Plugin.EnemyPower
+            };
+            setup.Party.Add(Session.Me);
+            foreach (KeyValuePair<byte, Answer> a in Answers) if (a.Value == Answer.Joined) setup.Party.Add(a.Key);
+            if (setup.Party.Count == 1)
+            {
+                Session.Send(Msg.InviteCancel, Session.All, w => w.Write(Id));
+                Game.Save.stagesState.Location = location;
+                Navigate(ScenesId.Combat);
+                return;
+            }
+            NpcId pet = Game.Save.petState.Equipped;
+            if (pet != NpcId.None)
+            {
+                XpPet xp = Game.Resolve<XpPet>();
+                setup.Pet = pet;
+                setup.PetLevel = xp.Level;
+                setup.PetHp = NpcHelper.HealthPet(NpcFighterData.Get(pet), xp.Level);
+            }
+            Session.PushStatusNow();
+            Session.Send(Msg.Start, Session.All, setup.Write);
+            Battle.Begin(setup);
+        }
+
+        public static void Accept()
+        {
+            if (Invited == null || Accepted) return;
+            if (Battle.On && Battle.Current.Over && !Battle.Current.LootTaken())
+            {
+                Overlay.Toast(Txt.T("Najpierw otwórz skrzynię i zbierz łupy", "Open the chest and collect the loot first"), false);
+                return;
+            }
+            if (!Game.CanJoinFight)
+            {
+                Overlay.Toast(Txt.T("Najpierw dokończ rozmowę albo zamknij okno", "Finish the conversation or close the window first"), false);
+                return;
+            }
+            Accepted = true;
+            Session.PushStatusNow();
+            Session.Send(Msg.Join, Invited.Leader, w => w.Write(Invited.Id));
+        }
+
+        public static void Decline()
+        {
+            if (Invited == null) return;
+            Session.Send(Msg.Decline, Invited.Leader, w => w.Write(Invited.Id));
+            Invited = null;
+            Accepted = false;
+        }
+
+        public static void OnPlayerGone(byte id)
+        {
+            Answers.Remove(id);
+            if (Invited != null && Invited.Leader == id) { Invited = null; Accepted = false; }
+        }
+
+        public static void Update()
+        {
+            if (Gathering)
+            {
+                if (!Game.InWorld) { Cancel(); return; }
+                bool waiting = false;
+                foreach (Answer a in Answers.Values) if (a == Answer.Waiting) waiting = true;
+                if (!waiting) StartFight();
+            }
+            // Somebody who wandered into a shop dialog can still answer, but leaving for the title screen or a fight of their own ends it.
+            if (Invited != null && !Game.CanBeInvited) Decline();
+        }
+
+        public static void Handle(Msg type, byte from, BinaryReader r)
+        {
+            switch (type)
+            {
+                case Msg.Invite:
+                    Invitation invitation = new Invitation { Leader = from, Id = r.ReadInt32(), Title = r.ReadString(), Location = r.ReadString(), Level = r.ReadInt32() };
+                    Answer answer;
+                    // Two players picked a stage at the same moment: the one with the lower number leads, the other one follows.
+                    bool crossed = Gathering && Answers.TryGetValue(from, out answer) && answer == Answer.Waiting;
+                    bool lead = Gathering && (!crossed || Session.Me < from);
+                    bool haveBetter = Invited != null && (Accepted || (Invited.Location == invitation.Location && Invited.Leader < from));
+                    if (!Game.CanBeInvited || Battle.Next != null || lead || haveBetter)
+                    {
+                        Session.Send(Msg.Decline, from, w => w.Write(invitation.Id));
+                        break;
+                    }
+                    // The leader may play in another language. Endless stages have no name of their own, so their text stays.
+                    var stagesHere = Game.Save.stagesState.stagesData.Data;
+                    if (invitation.Location != "Town" && stagesHere != null && stagesHere.ContainsKey(invitation.Location))
+                        invitation.Title = stagesHere[invitation.Location].TitleLocalized;
+                    bool sameStage = crossed && location == invitation.Location;
+                    Cancel();
+                    Decline();
+                    Invited = invitation;
+                    if (sameStage) Accept();
+                    else Overlay.Ping();
+                    break;
+                case Msg.InviteCancel:
+                    int cancelled = r.ReadInt32();
+                    if (Invited != null && Invited.Id == cancelled) { Invited = null; Accepted = false; }
+                    break;
+                case Msg.Join:
+                case Msg.Decline:
+                    if (r.ReadInt32() == Id && Gathering && Answers.ContainsKey(from))
+                        Answers[from] = type == Msg.Join ? Answer.Joined : Answer.Declined;
+                    break;
+                case Msg.Start:
+                    BattleSetup setup = BattleSetup.Read(r);
+                    bool mine = Invited != null && Invited.Id == setup.Id;
+                    if (mine) { Invited = null; Accepted = false; }
+                    if (setup.Party.Contains(Session.Me))
+                    {
+                        Cancel();
+                        Battle.Begin(setup);
+                    }
+                    break;
+            }
+        }
+    }
+}

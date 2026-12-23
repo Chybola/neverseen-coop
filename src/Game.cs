@@ -1,0 +1,217 @@
+using System;
+using System.IO;
+using Hero;
+using SGlibrary;
+using SGlibrary.UI;
+using Town;
+using Training;
+using UnityEngine;
+using Zenject;
+using heroMenu;
+using system;
+
+namespace NeverseenCoop
+{
+    /// <summary>Access to the game's own services and questions about what the local player is doing.</summary>
+    public static class Game
+    {
+        /// <summary>The game's save manager, which holds every piece of persistent state. Set when the first scene wakes up.</summary>
+        public static SaveManager Save;
+        public static bool SaveLoaded;
+
+        public static ScenesId Scene
+        {
+            get { try { return ScenesManager.ActiveScene; } catch (Exception) { return ScenesId.None; } }
+        }
+
+        public static T Resolve<T>() where T : class
+        {
+            return ProjectContext.Instance.Container.TryResolve(typeof(T)) as T;
+        }
+
+        /// <summary>A hero is loaded and walking around the island (not in menus, hero creation or the tutorial).</summary>
+        public static bool InWorld
+        {
+            get
+            {
+                if (Save == null || !SaveLoaded || Tutorial.Running) return false;
+                switch (Scene)
+                {
+                    case ScenesId.None:
+                    case ScenesId.BootAudio:
+                    case ScenesId.MainTitle:
+                    case ScenesId.HeroCreation:
+                    case ScenesId.HeroMenu:
+                    case ScenesId.Leaderboard:
+                    case ScenesId.LogoOnly:
+                    case ScenesId.Credits:
+                        return false;
+                }
+                return true;
+            }
+        }
+
+        /// <summary>Worth asking to join a fight: on the island and not in the middle of another one.</summary>
+        public static bool CanBeInvited
+        {
+            get { return InWorld && (Scene != ScenesId.Combat || (Battle.Current != null && Battle.Current.Over)); }
+        }
+
+        /// <summary>The player could be pulled into a fight right now without losing anything.</summary>
+        public static bool CanJoinFight
+        {
+            get
+            {
+                if (!InWorld || ScenesManager.Transitioning || Dialog.Running || Popup.Running || PopupChapter.Running) return false;
+                if (ButtonBuilding.IsUnlocking || TopMenu.Upgrading) return false;
+                // Leaving a training or its results early would throw away the points gained in it.
+                if (Scene == ScenesId.Training && (MainTraining.Running || TrainingResult.Running)) return false;
+                // On the result screen the chest has to be opened first, or its contents would be lost.
+                return Scene != ScenesId.Combat || (Battle.Current != null && Battle.Current.Over && Battle.Current.Manager.ui.ButtonBack.gameObject.activeInHierarchy);
+            }
+        }
+
+        public static void FillLocalInfo(PlayerInfo info)
+        {
+            info.Scene = Scene;
+            info.InTutorial = Tutorial.Running;
+            info.HasHero = InWorld;
+            info.CanJoin = CanBeInvited;
+            if (!info.HasHero) return;
+            info.Name = HeroState.Name;
+            info.Level = Save.xpHero.Level;
+            info.MaxHp = HeroStats.Instance.Health();
+            info.Skin = Save.heroSkin.SlotState;
+        }
+
+        public static void Navigate(ScenesId scene)
+        {
+            if (HeroMenu.Instance != null && HeroMenu.Instance.isActiveAndEnabled) HeroMenu.Instance.Close();
+            MainBase.sceneManager.NavigateTo(scene);
+        }
+    }
+
+    /// <summary>Co-op heroes live in their own save slots, so the single-player slots are never read or written in co-op.</summary>
+    public static class SaveProfile
+    {
+        private const int Slots = 4;
+        private static string solo;
+
+        public static bool Coop { get; private set; }
+        public static string FolderName = "coop";
+
+        private static string CoopFolder { get { return Path.Combine(Application.persistentDataPath, FolderName); } }
+
+        public static void Use(bool coop)
+        {
+            if (solo == null) solo = SaveSystem.path;
+            if (coop == Coop) return;
+            Coop = coop;
+            if (coop) Directory.CreateDirectory(CoopFolder);
+            SaveSystem.path = coop ? Path.Combine(CoopFolder, "slot") : solo;
+            SaveSystem.lastLoadedSlot = -1;
+            SaveSystem.jsonData = null;
+            Game.SaveLoaded = false;
+            if (!coop) return;
+            for (int i = 0; i < Slots; i++)
+            {
+                if (!File.Exists(SaveSystem.path + i)) SaveSystem.CleanSlot(i);
+                else if (!Readable(i)) Repair(i);
+            }
+            SaveSystem.SetCurrentSlot(0);
+        }
+
+        /// <summary>Saves the prepared data in one step and keeps the version before it, so a crash never costs more than the last save.</summary>
+        public static void Write(int slot)
+        {
+            string path = SaveSystem.path + slot, fresh = path + ".new";
+            string data = SaveSystem.buffer.Remove(SaveSystem.buffer.Length - 1) + "}";
+            SaveSystem.buffer = "{";
+            SaveSystem.lastLoadedSlot = -1;
+            File.WriteAllText(fresh, data);
+            EncryptionSystem.EncryptFile(fresh);
+            if (File.Exists(path)) File.Copy(path, path + ".old", true);
+            File.Copy(fresh, path, true);
+            File.Delete(fresh);
+        }
+
+        private static bool Readable(int slot)
+        {
+            // Even an empty slot has a few bytes in it.
+            if (new FileInfo(SaveSystem.path + slot).Length == 0) return false;
+            try { return !SaveSystem.SlotExists(slot) || SaveSystem.getJsonData(slot).Keys.Contains("heroName"); }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>A damaged slot would break the whole title screen. It is put aside and the version before it comes back.</summary>
+        private static void Repair(int slot)
+        {
+            string path = SaveSystem.path + slot;
+            Plugin.Log.LogWarning("Co-op slot " + slot + " is damaged");
+            File.Copy(path, path + ".damaged", true);
+            foreach (string spare in new[] { path + ".new", path + ".old" })
+            {
+                if (!File.Exists(spare)) continue;
+                File.Copy(spare, path, true);
+                if (Readable(slot)) return;
+            }
+            SaveSystem.CleanSlot(slot);
+        }
+
+        /// <summary>In co-op the friends keep what was bought and earned together, so it must not get lost on this side either.</summary>
+        public static void SaveBeforeLeaving()
+        {
+            if (!Coop || !Game.InWorld) return;
+            try { Game.Save.Save(); }
+            catch (Exception e) { Plugin.Log.LogWarning("Saving failed: " + e.Message); }
+        }
+
+        /// <summary>Keeps the previous version of a co-op slot next to it, because joining replaces the island with the host's.</summary>
+        public static void BackupCurrentSlot()
+        {
+            if (!Coop) return;
+            string slot = SaveSystem.path + SaveSystem.CurrentSlot;
+            try { if (File.Exists(slot)) File.Copy(slot, slot + ".bak", true); }
+            catch (Exception e) { Plugin.Log.LogWarning("Slot backup failed: " + e.Message); }
+        }
+    }
+
+    public static class Txt
+    {
+        public static string Mode = "auto";
+
+        public static bool Polish
+        {
+            get
+            {
+                if (Mode == "pl") return true;
+                if (Mode == "en") return false;
+                return Application.systemLanguage == SystemLanguage.Polish;
+            }
+        }
+
+        public static string T(string pl, string en) { return Polish ? pl : en; }
+
+        public static string Place(PlayerInfo p)
+        {
+            if (p.InTutorial) return T("samouczek", "tutorial");
+            switch (p.Scene)
+            {
+                case ScenesId.Town: return T("miasteczko", "town");
+                case ScenesId.Home: return T("dom", "home");
+                case ScenesId.Map: return T("mapa", "map");
+                case ScenesId.Combat: return T("walka", "fight");
+                case ScenesId.Training: return T("obóz treningowy", "training camp");
+                case ScenesId.Blacksmith: return T("kowal", "blacksmith");
+                case ScenesId.Market: return T("targ", "market");
+                case ScenesId.Tavern: return T("tawerna", "tavern");
+                case ScenesId.PetsGarden: return T("ogród zwierzaków", "pet garden");
+                case ScenesId.Fishing: return T("łowisko", "fishing");
+                case ScenesId.HeroCreation: return T("tworzy postać", "creating a hero");
+                case ScenesId.MainTitle:
+                case ScenesId.None: return T("menu", "menu");
+            }
+            return p.Scene.ToString().StartsWith("Museum") ? T("muzeum", "museum") : p.Scene.ToString();
+        }
+    }
+}

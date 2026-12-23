@@ -1,0 +1,69 @@
+NEVERSEEN CO-OP 1.0.1
+Mod do wspólnej gry w Swords & Souls: Neverseen (Windows, wersja ze Steama)
+
+
+INSTALACJA
+
+1. Zamknij grę.
+2. W Steamie kliknij grę prawym przyciskiem: Zarządzaj > Przeglądaj pliki lokalne.
+   Otworzy się folder z plikiem "Swords & Souls Neverseen.exe".
+3. Wypakuj do tego folderu CAŁĄ zawartość zipa.
+   Obok pliku .exe mają leżeć: folder BepInEx, winhttp.dll i doorstop_config.ini.
+4. Uruchom grę normalnie przez Steam. Pierwszy start trwa trochę dłużej.
+5. Na ekranie tytułowym pojawi się przycisk "GRAJ RAZEM (CO-OP)".
+
+Każdy gracz musi mieć grę i tę samą wersję moda.
+
+
+GRA PRZEZ STEAM
+
+Host:    GRAJ RAZEM > PRZEZ STEAM > zaproś znajomego z listy.
+Znajomy: ma włączoną grę i przyjmuje zaproszenie w Steamie.
+
+
+GRA W SIECI LAN (także Radmin VPN i Hamachi)
+
+Host:    GRAJ RAZEM > W SIECI LAN. Gdy zapora Windows zapyta, zezwól.
+Znajomy: GRAJ RAZEM > gra pojawi się na liście, albo wpisz adres IP hosta.
+Porty:   TCP 26950 i UDP 26951.
+
+
+JAK TO DZIAŁA
+
+- Każdy wybiera miejsce zapisu i tworzy własnego bohatera: własne statystyki,
+  umiejętności i przedmioty.
+- Wspólne są: złoto, dom, obóz, miasteczko i postęp na mapie.
+- Możecie być w różnych miejscach wyspy.
+- Gdy ktoś wybierze walkę na mapie, reszta dostaje zaproszenie:
+  F6 dołącza, F7 odmawia.
+- Im więcej osób w walce, tym silniejsi przeciwnicy.
+- F8 otwiera menu co-op.
+- Gracie na oddzielnych zapisach. Zwykłe zapisy zostają nietknięte.
+
+
+JĘZYK
+
+Na polskim Windowsie mod jest po polsku, na każdym innym po angielsku.
+Możesz to zmienić w pliku BepInEx\config
+everseen.coop.cfg:
+Jezyk = pl albo Jezyk = en.
+
+
+ODINSTALOWANIE
+
+Usuń z folderu gry: folder BepInEx, winhttp.dll, doorstop_config.ini
+i pliki tekstowe moda. Gra wróci do zwykłej wersji.
+
+
+GDY COŚ NIE DZIAŁA
+
+- Nie ma przycisku co-op: pliki są w złym folderze. Sprawdź punkt 3.
+- "Różne wersje moda": wgrajcie obaj ten sam zip.
+- Gra zamyka się przy starcie, zanim pojawi się menu: to się rzadko zdarza,
+  po prostu włącz ją jeszcze raz.
+- Inny problem: prześlij plik BepInEx\LogOutput.log z folderu gry.
+
+
+To nieoficjalny mod fanowski. Nie zrobiło go ani nie wspiera SoulGame.
+Mod powstał z pomocą AI (Claude Code).
+Korzysta z BepInEx 5.4.23.6, licencje są w THIRD-PARTY-NOTICES.txt.
