@@ -19,8 +19,9 @@ Everyone makes their own hero. Gold, home, camp, town and map progress are share
 
 - Play through **Steam invitations**, on a **LAN**, or over Radmin VPN / Hamachi. Up to 4 players.
 - Each hero has their own stats, skills and items.
-- Someone picks a fight, the others get an invitation: **F6** joins, **F7** declines.
-- Enemies get stronger with every extra player in the fight.
+- Someone picks a fight, the others get an invitation: **F7** joins, **F8** declines.
+- Enemies get stronger with every extra player in the fight. The host can change how much.
+- **F6** opens the co-op menu, with the settings for language and enemy strength.
 - Co-op uses separate saves. Your solo saves stay untouched.
 - Polish on a Polish Windows, English everywhere else.
 
@@ -38,14 +39,16 @@ To uninstall, delete `BepInEx`, `winhttp.dll`, `doorstop_config.ini` and the mod
 
 ## Settings
 
-`BepInEx\config\neverseen.coop.cfg` appears after the first start.
+Language and enemy strength are in the game: **F6 > SETTINGS**. In co-op the host's enemy strength counts for everyone.
+
+Everything is also in `BepInEx\config\neverseen.coop.cfg`, which appears after the first start.
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `Jezyk` | `auto` | Language: `auto`, `pl` or `en` |
 | `ZycieWrogowNaGracza` | `100` | Extra enemy health per additional player, in percent |
 | `SilaWrogowNaGracza` | `20` | Extra enemy damage per additional player, in percent |
-| `KlawiszMenu` | `F8` | Key that opens the co-op menu |
+| `MenuKey` | `F6` | Key that opens the co-op menu |
 | `Port` | `26950` | TCP port for LAN games |
 
 ## Known problems

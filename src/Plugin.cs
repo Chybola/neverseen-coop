@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Security;
 using System.Security.Permissions;
@@ -20,23 +21,38 @@ namespace NeverseenCoop
     [BepInPlugin("neverseen.coop", "Neverseen Co-op", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "1.0.1";
+        public const string Version = "1.1.0";
         /// <summary>Changes only when two versions could no longer play together.</summary>
         public const string Network = "1.0.0";
         public const int MaxPlayers = 4;
         public const int DiscoveryPort = 26951;
+        /// <summary>The most that enemies can gain per extra player; 5 means 500 percent.</summary>
+        public const float MostExtra = 5f;
+        public const KeyCode JoinKey = KeyCode.F7, DeclineKey = KeyCode.F8;
 
         public static ManualLogSource Log;
         public static readonly SteamInvites Invites = new SteamInvites();
 
         private static ConfigEntry<int> port;
-        private static ConfigEntry<string> lastAddress;
+        private static ConfigEntry<string> lastAddress, language;
         private static ConfigEntry<float> enemyHealth, enemyPower;
         private static ConfigEntry<KeyCode> menuKey;
 
         public static int Port { get { return port.Value; } }
-        public static float EnemyHealth { get { return Mathf.Clamp(enemyHealth.Value, 0f, 500f) / 100f; } }
-        public static float EnemyPower { get { return Mathf.Clamp(enemyPower.Value, 0f, 500f) / 100f; } }
+        public static float EnemyHealth
+        {
+            get { return Mathf.Clamp(enemyHealth.Value / 100f, 0f, MostExtra); }
+            set { enemyHealth.Value = Mathf.Round(Mathf.Clamp(value, 0f, MostExtra) * 100f); }
+        }
+        public static float EnemyPower
+        {
+            get { return Mathf.Clamp(enemyPower.Value / 100f, 0f, MostExtra); }
+            set { enemyPower.Value = Mathf.Round(Mathf.Clamp(value, 0f, MostExtra) * 100f); }
+        }
+        public static float NormalHealth { get { return (float)enemyHealth.DefaultValue / 100f; } }
+        public static float NormalPower { get { return (float)enemyPower.DefaultValue / 100f; } }
+        /// <summary>"auto", "pl" or "en".</summary>
+        public static string Language { get { return Txt.Mode; } set { language.Value = Txt.Mode = value; } }
         public static KeyCode MenuKey { get { return menuKey.Value; } }
         public static string LastAddress { get { return lastAddress.Value; } set { lastAddress.Value = value; } }
 
@@ -49,10 +65,27 @@ namespace NeverseenCoop
                 "O ile procent wiecej zycia maja wrogowie za kazdego dodatkowego gracza w walce. | Extra enemy health in percent per additional player.");
             enemyPower = Config.Bind("Trudnosc", "SilaWrogowNaGracza", 20f,
                 "O ile procent mocniej bija wrogowie za kazdego dodatkowego gracza w walce. | Extra enemy damage in percent per additional player.");
-            menuKey = Config.Bind("Interfejs", "KlawiszMenu", KeyCode.F8, "Klawisz otwierajacy menu co-op. | Key that opens the co-op menu.");
-            Txt.Mode = Config.Bind("Interfejs", "Jezyk", "auto", "auto, pl albo en. | auto, pl or en.").Value.ToLower();
+            menuKey = Config.Bind("Interfejs", "MenuKey", KeyCode.F6, "Klawisz otwierajacy menu co-op. | Key that opens the co-op menu.");
+            language = Config.Bind("Interfejs", "Jezyk", "auto", "auto, pl albo en. | auto, pl or en.");
+            Txt.Mode = language.Value.Trim().ToLower();
+            if (Txt.Mode != "pl" && Txt.Mode != "en") Txt.Mode = "auto";
+            TakeOldMenuKey();
             new Harmony("neverseen.coop").PatchAll(Assembly.GetExecutingAssembly());
             Log.LogInfo("Neverseen Co-op " + Version + " ready");
+        }
+
+        /// <summary>Version 1.0 wrote its F8 into every settings file. Only a key that the player chose is kept.</summary>
+        private void TakeOldMenuKey()
+        {
+            PropertyInfo unused = AccessTools.Property(typeof(ConfigFile), "OrphanedEntries");
+            Dictionary<ConfigDefinition, string> old = unused == null ? null : unused.GetValue(Config, null) as Dictionary<ConfigDefinition, string>;
+            ConfigDefinition name = new ConfigDefinition("Interfejs", "KlawiszMenu");
+            string key;
+            if (old == null || !old.TryGetValue(name, out key)) return;
+            old.Remove(name);
+            try { if (key != "F8") menuKey.Value = (KeyCode)Enum.Parse(typeof(KeyCode), key); }
+            catch (ArgumentException) { }
+            Config.Save();
         }
 
         private void Update()

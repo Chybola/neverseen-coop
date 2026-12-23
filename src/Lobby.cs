@@ -109,7 +109,7 @@ namespace NeverseenCoop
             BattleSetup setup = new BattleSetup
             {
                 Id = Id, Leader = Session.Me, Location = location, EndlessIndex = Game.Save.endlessState.StageIndex,
-                HpPerPlayer = Plugin.EnemyHealth, PowerPerPlayer = Plugin.EnemyPower
+                HpPerPlayer = Rules.Health, PowerPerPlayer = Rules.Power
             };
             setup.Party.Add(Session.Me);
             foreach (KeyValuePair<byte, Answer> a in Answers) if (a.Value == Answer.Joined) setup.Party.Add(a.Key);

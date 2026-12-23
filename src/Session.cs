@@ -10,7 +10,7 @@ namespace NeverseenCoop
 {
     public enum Msg : byte
     {
-        Hello = 1, Welcome, Reject, PlayerLeft, Status, Ping, Bye,
+        Hello = 1, Welcome, Reject, PlayerLeft, Status, Ping, Bye, Rules,
         WorldRequest = 20, WorldFull, WorldDelta, MoneyDelta, MoneyTotal,
         Invite = 40, InviteCancel, Join, Decline, Start, Ready, Leave,
         Wave = 60, WaveReady, Turn, TurnDone, Priority, Act, ActEnd, Stance,
@@ -195,6 +195,7 @@ namespace NeverseenCoop
             playerToConn.Clear();
             lastHeard.Clear();
             strangers.Clear();
+            Rules.Reset();
             if (reason != null) Overlay.Toast(reason, true);
             if (wasActive) Overlay.OnSessionEnded();
         }
@@ -387,6 +388,7 @@ namespace NeverseenCoop
                 w.Write(Players.Count);
                 foreach (PlayerInfo p in Players.Values) { w.Write(p.Id); p.Write(w); }
             });
+            Rules.Send(id);
             // Lets the other guests know that this player exists.
             byte[] status = Pack(w => { w.Write((byte)Msg.Status); w.Write(id); w.Write(All); Players[id].Write(w); });
             Forward(status, All, id);
@@ -428,6 +430,9 @@ namespace NeverseenCoop
                     bool wasHere = info.HasHero;
                     info.Read(r);
                     if (!wasHere && info.HasHero) Overlay.Toast(info.Name + Txt.T(" jest w grze", " is in the game"), false);
+                    break;
+                case Msg.Rules:
+                    if (!IsHost && from == HostId) Rules.Receive(r);
                     break;
                 case Msg.Ping:
                     break;

@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 1.0.1
+NEVERSEEN CO-OP 1.1.0
 Mod do wspólnej gry w Swords & Souls: Neverseen (Windows, wersja ze Steama)
 
 
@@ -35,18 +35,17 @@ JAK TO DZIAŁA
 - Wspólne są: złoto, dom, obóz, miasteczko i postęp na mapie.
 - Możecie być w różnych miejscach wyspy.
 - Gdy ktoś wybierze walkę na mapie, reszta dostaje zaproszenie:
-  F6 dołącza, F7 odmawia.
+  F7 dołącza, F8 odmawia.
 - Im więcej osób w walce, tym silniejsi przeciwnicy.
-- F8 otwiera menu co-op.
+- F6 otwiera menu co-op. W USTAWIENIACH zmienisz język i siłę wrogów.
+  We wspólnej grze liczy się siła wrogów ustawiona przez hosta.
 - Gracie na oddzielnych zapisach. Zwykłe zapisy zostają nietknięte.
 
 
 JĘZYK
 
 Na polskim Windowsie mod jest po polsku, na każdym innym po angielsku.
-Możesz to zmienić w pliku BepInEx\config
-everseen.coop.cfg:
-Jezyk = pl albo Jezyk = en.
+Możesz to zmienić: naciśnij F6 i otwórz USTAWIENIA.
 
 
 ODINSTALOWANIE

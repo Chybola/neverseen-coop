@@ -429,6 +429,7 @@ namespace NeverseenCoop
         /// <summary>Kind says which window it is (null for none); state is everything on it that can change.</summary>
         public void Show(string newKind, string newState, Action<RectTransform> build)
         {
+            if (newKind != null) newState = Txt.Polish + newState; // Everything is written again after a change of language.
             if (newKind == kind && newState == state) return;
             bool appears = newKind != kind;
             if (root != null)

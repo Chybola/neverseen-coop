@@ -18,7 +18,7 @@ namespace NeverseenCoop
         private const int FriendsOnPage = 5;
 
         private static readonly List<Note> notes = new List<Note>();
-        private static bool open, friendsOpen;
+        private static bool open, friendsOpen, settingsOpen;
         private static string address;
         private static InputField addressField;
         private static int friendsPage;
@@ -36,7 +36,7 @@ namespace NeverseenCoop
         private static readonly UiView hint = new UiView(() => Ui.Hud);
         private static readonly UiView messages = new UiView(() => Ui.Notes);
 
-        public static bool IsOpen { get { return open; } set { open = value; Refresh(); } }
+        public static bool IsOpen { get { return open; } set { open = value; settingsOpen = false; Refresh(); } }
 
         private static bool OnTitle { get { return Game.Scene == ScenesId.MainTitle && !ScenesManager.Transitioning; } }
 
@@ -59,7 +59,7 @@ namespace NeverseenCoop
 
         public static void OnSessionStarted()
         {
-            open = false;
+            IsOpen = false;
             friendsOpen = false;
             invited.Clear();
             LanDiscovery.StopSearching();
@@ -139,7 +139,7 @@ namespace NeverseenCoop
 
         public static void Update()
         {
-            if (Input.GetKeyDown(Plugin.MenuKey)) IsOpen = !open;
+            Keys(Input.GetKeyDown);
             if (whenOnTitle != null && OnTitle)
             {
                 Action action = whenOnTitle;
@@ -155,11 +155,6 @@ namespace NeverseenCoop
             bool search = open && !Session.Active && !Session.Connecting;
             if (search && !LanDiscovery.Searching) LanDiscovery.StartSearching();
             if (!search && LanDiscovery.Searching) LanDiscovery.StopSearching();
-            if (Lobby.Invited != null && !Lobby.Accepted)
-            {
-                if (Input.GetKeyDown(KeyCode.F6)) { Lobby.Accept(); Refresh(); }
-                else if (Input.GetKeyDown(KeyCode.F7)) { Lobby.Decline(); Refresh(); }
-            }
             float now = Time.realtimeSinceStartup;
             notes.RemoveAll(n => n.Until < now);
             if (now < nextRefresh || !Ui.Ready) return;
@@ -169,6 +164,19 @@ namespace NeverseenCoop
             ShowInvitation();
             ShowHint();
             ShowNotes();
+        }
+
+        private static void Keys(Func<KeyCode, bool> pressed)
+        {
+            if (Lobby.Invited == null)
+            {
+                if (pressed(Plugin.MenuKey)) IsOpen = !open;
+            }
+            else if (!Lobby.Accepted) // The menu stays closed meanwhile, or it would jump up after the answer.
+            {
+                if (pressed(Plugin.JoinKey)) { Lobby.Accept(); Refresh(); }
+                else if (pressed(Plugin.DeclineKey)) { Lobby.Decline(); Refresh(); }
+            }
         }
 
         // ---------------------------------------------------------------- the window in the middle
@@ -186,6 +194,7 @@ namespace NeverseenCoop
                 window.Show("gathering", state, BuildGathering);
             }
             else if (!open || Lobby.Invited != null) window.Hide(); // An invitation to a fight must not be hidden behind the menu.
+            else if (settingsOpen) window.Show("settings", Txt.Mode + Rules.Health + "/" + Rules.Power + Rules.Mine, BuildSettings);
             else if (Session.Active) window.Show("party", PartyState(), BuildParty);
             else
             {
@@ -232,7 +241,7 @@ namespace NeverseenCoop
             if (games.Count == 0)
                 w.Body.Text(Txt.T("Szukam gier w Twojej sieci…  Zaproszenie ze Steama otworzy się samo.",
                     "Looking for games on your network…  A Steam invitation opens by itself."), 26, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 14f);
-            for (int i = 0; i < games.Count && i < 4; i++)
+            for (int i = 0; i < games.Count && i < 3; i++)
             {
                 LanGame g = games[i];
                 RectTransform row = w.Body.Row(76f, 10f);
@@ -243,7 +252,7 @@ namespace NeverseenCoop
                 Ui.Button(RightEnd(row, 210f, 64f), Txt.T("DOŁĄCZ", "JOIN"), "ButtonRed", 30, Do(delegate { JoinAddress(target); }));
             }
             if (address == null) address = Plugin.LastAddress;
-            RectTransform line = w.Body.Row(76f, 0f);
+            RectTransform line = w.Body.Row(76f, 22f);
             addressField = Ui.Input(Ui.Node(line, "Address", 0f, 0f, w.Body.Width - 230f, 76f), address,
                 Txt.T("adres IP hosta", "host IP address"), delegate(string v) { address = v; });
             Ui.Button(RightEnd(line, 212f, 76f), Txt.T("DOŁĄCZ", "JOIN"), "TabMiddle", 30, Do(delegate
@@ -252,6 +261,7 @@ namespace NeverseenCoop
                 Plugin.LastAddress = address.Trim();
                 JoinAddress(address);
             }));
+            Ui.Button(Middle(w.Body.Row(68f, 0f), 360f), Txt.T("USTAWIENIA", "SETTINGS"), "TabMiddle", 30, Do(OpenSettings));
             w.Finish();
         }
 
@@ -264,12 +274,73 @@ namespace NeverseenCoop
             return r;
         }
 
+        private static RectTransform Middle(RectTransform row, float width)
+        {
+            return Ui.Pin(Ui.Node(row, "Middle", 0f, 0f, width, row.sizeDelta.y), 0.5f, 0.5f, 0f, 0f);
+        }
+
+        // ---------------------------------------------------------------- settings
+
+        private static void OpenSettings() { settingsOpen = true; }
+
+        private static void BuildSettings(RectTransform root)
+        {
+            UiWindow w = Window(root, 900f, Txt.T("USTAWIENIA", "SETTINGS"), CloseWindow);
+            w.Body.Heading(Txt.T("JĘZYK MODA", "LANGUAGE OF THE MOD"), 12f);
+            RectTransform[] l = w.Body.Split(3, 80f, 30f);
+            LanguageButton(l[0], "auto", Txt.T("JAK W WINDOWS", "SAME AS WINDOWS"));
+            LanguageButton(l[1], "pl", "POLSKI");
+            LanguageButton(l[2], "en", "ENGLISH");
+
+            w.Body.Heading(Txt.T("SIŁA WROGÓW", "ENEMY STRENGTH"), 10f);
+            w.Body.Text(Txt.T("Tyle wrogowie zyskują za każdego dodatkowego gracza w walce.", "What enemies gain for every extra player in a fight."),
+                27, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 14f);
+            StrengthRow(w, "Health", Txt.T("Życie", "Health"), Rules.Health, 0.25f, v => Rules.Set(v, Rules.Power));
+            StrengthRow(w, "Power", Txt.T("Obrażenia", "Damage"), Rules.Power, 0.1f, v => Rules.Set(Rules.Health, v));
+            w.Body.Text(Rules.Mine ? Txt.T("W co-opie liczą się ustawienia hosta. Zmiana działa od następnej walki.", "In co-op the host's settings count. A change works from the next fight on.")
+                : Txt.T("W tej grze ustawia to host.", "In this game the host decides."), 25, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 24f);
+
+            RectTransform[] end = w.Body.Split(2, 84f, 0f);
+            Ui.Button(end[0], Txt.T("GOTOWE", "DONE"), "ButtonRed", 32, Do(delegate { settingsOpen = false; }));
+            UiButton normal = Ui.Button(end[1], Txt.T("DOMYŚLNA SIŁA", "DEFAULT STRENGTH"), "TabMiddle", 32,
+                Do(delegate { Rules.Set(Plugin.NormalHealth, Plugin.NormalPower); }));
+            if (!Rules.Mine) normal.Off();
+            w.Finish();
+        }
+
+        private static void LanguageButton(RectTransform on, string mode, string name)
+        {
+            on.name = "Language " + mode;
+            Ui.Button(on, name, Plugin.Language == mode ? "TabMiddleSelected" : "TabMiddle", 28, Do(delegate { Plugin.Language = mode; }));
+        }
+
+        private static void StrengthRow(UiWindow w, string id, string name, float value, float step, Action<float> set)
+        {
+            RectTransform row = w.Body.Row(84f, 10f);
+            Ui.Picture(row, "Slot", Color.white);
+            Ui.Write(Ui.Node(row, "Name", 28f, 0f, 320f, 82f), name, 32, Ui.Pale, Ui.Look.Bold, TextAnchor.MiddleLeft);
+            float right = row.sizeDelta.x;
+            // Steps lead to round values, also from an odd number typed into the settings file.
+            UiButton less = StepButton(row, id + " less", right - 368f, "-", delegate { set((Mathf.Ceil(value / step - 0.01f) - 1f) * step); });
+            Ui.Outline(Ui.Write(Ui.Node(row, "Value", right - 320f, 0f, 224f, 82f), "+" + Mathf.RoundToInt(value * 100f) + "%", 36, Ui.Gold, Ui.Look.Bold, TextAnchor.MiddleCenter), 2.5f);
+            UiButton more = StepButton(row, id + " more", right - 48f, "+", delegate { set((Mathf.Floor(value / step + 0.01f) + 1f) * step); });
+            if (!Rules.Mine || value <= 0f) less.Off();
+            if (!Rules.Mine || value >= Plugin.MostExtra) more.Off();
+        }
+
+        private static UiButton StepButton(RectTransform row, string id, float middle, string sign, Action clicked)
+        {
+            RectTransform r = Ui.Node(row, id, 0f, 0f, 72f, 66f);
+            r.pivot = new Vector2(0.5f, 0.5f);
+            r.anchoredPosition = new Vector2(middle, -42f);
+            return Ui.Button(r, sign, "TabMiddleSelected", 44, Do(clicked));
+        }
+
         private static void BuildConnecting(RectTransform root)
         {
             UiWindow w = Window(root, 720f, Txt.T("ŁĄCZENIE…", "CONNECTING…"), null);
             w.Body.Text(Session.Transport.Describe, 32, Ui.Ink, Ui.Look.Plain, TextAnchor.MiddleCenter, 30f);
-            RectTransform middle = Ui.Pin(Ui.Node(w.Body.Row(84f, 0f), "Middle", 0f, 0f, 300f, 84f), 0.5f, 0.5f, 0f, 0f);
-            Ui.Button(middle, Txt.T("ANULUJ", "CANCEL"), "TabMiddle", 34,
+            Ui.Button(Middle(w.Body.Row(84f, 0f), 300f), Txt.T("ANULUJ", "CANCEL"), "TabMiddle", 34,
                 Do(delegate { Session.Close(Txt.T("Anulowano łączenie", "Connection cancelled")); }));
             w.Finish();
         }
@@ -350,11 +421,12 @@ namespace NeverseenCoop
                     w.Body.Text(Txt.T("Twój adres: ", "Your address: ") + string.Join("   ", ownAddresses.ToArray()), 27, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 0f);
                 w.Body.Y += 20f;
             }
-            RectTransform[] end = w.Body.Split(2, 84f, 10f);
+            RectTransform[] end = w.Body.Split(3, 84f, 10f);
             Ui.Button(end[0], Txt.T("WRÓĆ DO GRY", "BACK TO THE GAME"), steam ? "TabMiddle" : "ButtonRed", 32, CloseWindow);
-            Ui.Button(end[1], Session.IsHost ? Txt.T("ZAKOŃCZ CO-OP", "END CO-OP") : Txt.T("ODŁĄCZ SIĘ", "DISCONNECT"), "TabMiddle", 32, Do(delegate
+            Ui.Button(end[1], Txt.T("USTAWIENIA", "SETTINGS"), "TabMiddle", 32, Do(OpenSettings));
+            Ui.Button(end[2], Session.IsHost ? Txt.T("ZAKOŃCZ CO-OP", "END CO-OP") : Txt.T("ODŁĄCZ SIĘ", "DISCONNECT"), "TabMiddle", 32, Do(delegate
             {
-                open = false;
+                IsOpen = false;
                 Session.Close(null);
                 Toast(Txt.T("Co-op zakończony", "Co-op ended"), false);
             }));
@@ -446,8 +518,8 @@ namespace NeverseenCoop
                 else
                 {
                     RectTransform[] b = c.Split(2, 72f, 0f);
-                    Ui.Button(b[0], Txt.T("DOŁĄCZ (F6)", "JOIN (F6)"), "ButtonRed", 30, Do(delegate { if (Lobby.Invited != null) Lobby.Accept(); }));
-                    Ui.Button(b[1], Txt.T("NIE TERAZ (F7)", "NOT NOW (F7)"), "TabMiddle", 30, Do(delegate { if (Lobby.Invited != null) Lobby.Decline(); }));
+                    Ui.Button(b[0], Txt.T("DOŁĄCZ (", "JOIN (") + Plugin.JoinKey + ")", "ButtonRed", 30, Do(delegate { if (Lobby.Invited != null) Lobby.Accept(); }));
+                    Ui.Button(b[1], Txt.T("NIE TERAZ (", "NOT NOW (") + Plugin.DeclineKey + ")", "TabMiddle", 30, Do(delegate { if (Lobby.Invited != null) Lobby.Decline(); }));
                 }
                 box.sizeDelta = new Vector2(760f, c.Y + 46f);
             });
