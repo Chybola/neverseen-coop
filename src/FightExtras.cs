@@ -22,6 +22,8 @@ namespace NeverseenCoop
         private Fighter lastActor;
         private readonly HashSet<byte> haveRaised = new HashSet<byte>();
         private byte raising = Nobody;
+        /// <summary>Those who borrow the movement of a spell to help somebody up.</summary>
+        private readonly HashSet<Fighter> helping = new HashSet<Fighter>();
 
         // ---------------------------------------------------------------- who did what
 
@@ -103,7 +105,11 @@ namespace NeverseenCoop
             haveRaised.Add(by);
             Fighter helper = Find(by), fallen = Find(who);
             if (Over || fallen == null || !fallen.State.Dead) return;
-            if (helper != null && !helper.State.Dead) helper.Anim.Play(helper.GetAnim("cast"), false, helper.Idle);
+            if (helper != null && !helper.State.Dead)
+            {
+                helping.Add(helper);
+                helper.Anim.Play(helper.GetAnim("cast"), false, helper.Idle);
+            }
             Revive(fallen, fallen.HealthPool.Max * RaisedHealth);
             fallen.ActionManager.Fx.Property(PropId.Heal, fallen);
             fallen.TextDisplayer.Heal(fallen.AbovePos, fallen.HealthPool.Curr);

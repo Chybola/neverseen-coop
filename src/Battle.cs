@@ -682,6 +682,7 @@ namespace NeverseenCoop
             acts++;
             Fighter f = action.fighter;
             lastActor = f;
+            helping.Remove(f);
             ActionDataStru data = action.CurrData;
             bool withData = f is FighterHero;
             ActionId id = deflect ? action.CurrId : StartedId;
@@ -737,6 +738,7 @@ namespace NeverseenCoop
                 if (Duel && data.Properties != null) data.Properties.RemoveAll(p => p.Id == PropId.Death); // Daggers may kill any enemy at once, but not a friend.
             }
             lastActor = f;
+            helping.Remove(f);
             if (Over || f == null || f.State.Dead || targets.Count == 0) return;
             if (f is FighterEnemy) Manager.heroControler.ResetProcs();
             if (f is Rival) ((Rival)f).Omnisoul = omnisoul;
@@ -765,6 +767,7 @@ namespace NeverseenCoop
         /// <summary>The game's FighterAction.onActionCast, limited to the targets we decide about.</summary>
         public void Cast(FighterAction action)
         {
+            if (helping.Contains(action.fighter)) return; // Only the movement; its last spell must not happen again.
             if (action.CurrId == ActionId.Potion2 && action.fighter is FighterHero) action.HeroControler.IncreaseActionCharge();
             action.Fx.OnActionCast(action.fighter);
             List<Fighter> mine = new List<Fighter>();
