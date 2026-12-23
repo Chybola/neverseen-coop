@@ -10,11 +10,12 @@ namespace NeverseenCoop
 {
     public enum Msg : byte
     {
-        Hello = 1, Welcome, Reject, PlayerLeft, Status, Ping, Bye, Rules,
+        Hello = 1, Welcome, Reject, PlayerLeft, Status, Ping, Bye, Rules, Say, Gift, GiftAnswer,
         WorldRequest = 20, WorldFull, WorldDelta, MoneyDelta, MoneyTotal,
-        Invite = 40, InviteCancel, Join, Decline, Start, Ready, Leave,
+        Invite = 40, InviteCancel, Join, Decline, Start, Ready, Leave, Return,
         Wave = 60, WaveReady, Turn, TurnDone, Priority, Act, ActEnd, Stance,
-        Hit, Hp, HpSync, Heal, Die, StatusAdd, StatusTick, StatusClear, Capture
+        Hit, Hp, HpSync, Heal, Die, StatusAdd, StatusTick, StatusClear, Capture,
+        Raise, Back, Snapshot, Boost
     }
 
     /// <summary>What everyone knows about one player: identity, whereabouts and the look and strength of their hero.</summary>
@@ -28,6 +29,11 @@ namespace NeverseenCoop
         public bool CanJoin;
         public bool InTutorial;
         public float MaxHp = 1f;
+        /// <summary>Duels won since this session began.</summary>
+        public int DuelsWon;
+        /// <summary>The fight this player lost the connection to and now plays on alone, or 0.</summary>
+        public int LostFight;
+        public int[] Records = new int[NeverseenCoop.Records.Count];
         public Dictionary<string, SlotState> Skin;
 
         public Color Color { get { return Palette[Id % Palette.Length]; } }
@@ -47,6 +53,9 @@ namespace NeverseenCoop
             w.Write(CanJoin);
             w.Write(InTutorial);
             w.Write(MaxHp);
+            w.Write(DuelsWon);
+            w.Write(LostFight);
+            foreach (int record in Records) w.Write(record);
             w.Write(Skin == null ? 0 : Skin.Count);
             if (Skin == null) return;
             foreach (KeyValuePair<string, SlotState> slot in Skin)
@@ -71,6 +80,10 @@ namespace NeverseenCoop
             CanJoin = r.ReadBoolean();
             InTutorial = r.ReadBoolean();
             MaxHp = r.ReadSingle();
+            DuelsWon = r.ReadInt32();
+            LostFight = r.ReadInt32();
+            Records = new int[NeverseenCoop.Records.Count];
+            for (int i = 0; i < Records.Length; i++) Records[i] = r.ReadInt32();
             int count = r.ReadInt32();
             if (count <= 0 || count > 500) { Skin = null; return; }
             Skin = new Dictionary<string, SlotState>();
@@ -188,7 +201,9 @@ namespace NeverseenCoop
             Application.runInBackground = ranInBackground; // Alone, the game stops while its window is in the background.
             old.Close();
             Lobby.Reset();
+            Gifts.Reset();
             Battle.OnSessionClosed();
+            Duels.Reset();
             WorldSync.Reset();
             Players.Clear();
             connToPlayer.Clear();
@@ -328,6 +343,7 @@ namespace NeverseenCoop
             Overlay.Toast(NameOf(id) + Txt.T(" wychodzi z gry", " left the game"), false);
             Lobby.OnPlayerGone(id);
             Battle.OnPlayerGone(id);
+            Gifts.OnPlayerGone(id);
             WorldSync.OnPlayerGone(id);
             Players.Remove(id);
             lastHeard.Remove(id);
@@ -428,13 +444,22 @@ namespace NeverseenCoop
                     PlayerInfo info = Get(from);
                     if (info == null) Players[from] = info = new PlayerInfo { Id = from };
                     bool wasHere = info.HasHero;
+                    int[] records = info.Records;
                     info.Read(r);
+                    if (wasHere && info.HasHero) Records.OnNews(info, records);
                     if (!wasHere && info.HasHero) Overlay.Toast(info.Name + Txt.T(" jest w grze", " is in the game"), false);
                     break;
                 case Msg.Rules:
                     if (!IsHost && from == HostId) Rules.Receive(r);
                     break;
                 case Msg.Ping:
+                    break;
+                case Msg.Say:
+                    Chat.Hear(from, r);
+                    break;
+                case Msg.Gift:
+                case Msg.GiftAnswer:
+                    Gifts.Handle(type, from, r);
                     break;
                 default:
                     if ((byte)type < 40) WorldSync.Handle(type, from, r);

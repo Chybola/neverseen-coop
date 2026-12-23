@@ -57,12 +57,17 @@ namespace NeverseenCoop
             get { return InWorld && (Scene != ScenesId.Combat || (Battle.Current != null && Battle.Current.Over)); }
         }
 
+        public static bool NothingOpen
+        {
+            get { return InWorld && !ScenesManager.Transitioning && !Dialog.Running && !Popup.Running && !PopupChapter.Running; }
+        }
+
         /// <summary>The player could be pulled into a fight right now without losing anything.</summary>
         public static bool CanJoinFight
         {
             get
             {
-                if (!InWorld || ScenesManager.Transitioning || Dialog.Running || Popup.Running || PopupChapter.Running) return false;
+                if (!NothingOpen) return false;
                 if (ButtonBuilding.IsUnlocking || TopMenu.Upgrading) return false;
                 // Leaving a training or its results early would throw away the points gained in it.
                 if (Scene == ScenesId.Training && (MainTraining.Running || TrainingResult.Running)) return false;
@@ -77,11 +82,14 @@ namespace NeverseenCoop
             info.InTutorial = Tutorial.Running;
             info.HasHero = InWorld;
             info.CanJoin = CanBeInvited;
-            if (!info.HasHero) return;
+            if (!info.HasHero) { Records.Forget(); return; }
             info.Name = HeroState.Name;
             info.Level = Save.xpHero.Level;
             info.MaxHp = HeroStats.Instance.Health();
             info.Skin = Save.heroSkin.SlotState;
+            info.DuelsWon = Duels.Won;
+            info.LostFight = Battle.On && !Battle.Current.Over ? Battle.Current.LostId : 0;
+            info.Records = Records.Look();
         }
 
         public static void Navigate(ScenesId scene)

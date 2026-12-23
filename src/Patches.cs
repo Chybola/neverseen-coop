@@ -180,9 +180,12 @@ namespace NeverseenCoop
     [HarmonyPatch(typeof(CombatManager), "endCombat")]
     internal static class EndCombatPatch
     {
-        private static void Prefix(CombatManager __instance, bool victory, out int __state)
+        private static bool Prefix(CombatManager __instance, bool victory, out int __state)
         {
+            __state = -1;
+            if (Battle.On && Battle.Current.Duel) { Battle.Current.EndDuel(victory); return false; }
             __state = Battle.On && CombatManager.IsEndless && victory && !__instance.combatEnded ? __instance.endlessState.StageIndex : -1;
+            return true;
         }
 
         private static void Postfix(CombatManager __instance, int __state)
@@ -206,6 +209,68 @@ namespace NeverseenCoop
             return false;
         }
     }
+
+    /// <summary>A turn spent on helping a fallen friend up.</summary>
+    [HarmonyPatch(typeof(HeroController), "ExecuteTurn")]
+    internal static class RaisePatch
+    {
+        private static bool Prefix(ref TurnInfo __result)
+        {
+            if (!Battle.On || !Battle.Current.TakeTurnToRaise()) return true;
+            __result = new TurnInfo();
+            return false;
+        }
+    }
+
+    /// <summary>The number keys pick a message while the messages are open, so they must not drink potions as well.</summary>
+    [HarmonyPatch(typeof(SGInput), "GetDown")]
+    internal static class NumberKeysPatch
+    {
+        private static bool Prefix(string id, ref bool __result)
+        {
+            if (!Overlay.TakesNumberKeys || (id != "Flute" && !id.StartsWith("Potion"))) return true;
+            __result = false;
+            return false;
+        }
+    }
+
+    // ==================================================================== duels
+
+    /// <summary>Potions are worth gold and would decide a friendly duel, and there is nobody to tame with the flute.</summary>
+    [HarmonyPatch(typeof(HeroController), "isQueueable")]
+    internal static class DuelItemsPatch
+    {
+        private static bool Prefix(ActionId id, ref bool __result)
+        {
+            if (!Battle.On || !Battle.Current.Duel || !ItemHelper.IsItem(id.ToString())) return true;
+            __result = false;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(FighterHero), "doSuperCritical")]
+    internal static class SuperCriticalPatch
+    {
+        private static void Postfix(FighterHero __instance)
+        {
+            if (Battle.On && Battle.Current.Duel) Battle.Current.SendBoost(__instance.ActionManager);
+        }
+    }
+
+    [HarmonyPatch(typeof(FighterAction), "onChainOmnisoul")]
+    internal static class OmnisoulPatch
+    {
+        private static void Postfix(FighterAction __instance)
+        {
+            Rival rival = __instance.fighter as Rival;
+            if (rival == null || rival.Omnisoul == null) return;
+            if (__instance.CurrId == ActionId.OmnisoulMelee) __instance.CurrPower = rival.Omnisoul[0];
+            else if (__instance.CurrId == ActionId.OmnisoulMagic) __instance.CurrPower = rival.Omnisoul[1];
+            else if (__instance.CurrId == ActionId.OmnisoulBow) __instance.CurrPower = rival.Omnisoul[2];
+        }
+    }
+
+    // ==================================================================== what does not count in shared fights
 
     /// <summary>The hired mercenary waits in the tavern during shared fights, so those do not use up the contract.</summary>
     [HarmonyPatch(typeof(MercState), "CountCombat")]
@@ -297,10 +362,11 @@ namespace NeverseenCoop
     [HarmonyPatch(typeof(Fighter), "GetDamage")]
     internal static class DamagePatch
     {
-        private static bool Prefix(Fighter __instance, float value, DmgText type)
+        private static bool Prefix(Fighter __instance, ref float value, DmgText type)
         {
             if (!Battle.On) return true;
             if (Battle.Current.Muted) return false;
+            if (Battle.Current.Duel && !Battle.Current.Applying) value *= Battle.Current.DuelPower;
             if (!Battle.Current.Applying) Battle.Current.SendDamage(__instance, value, type);
             return true;
         }

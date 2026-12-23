@@ -25,6 +25,17 @@ namespace NeverseenCoop
         public float PetHp = 1f;
         public float HpPerPlayer;
         public float PowerPerPlayer;
+        /// <summary>Two players against each other, without enemies.</summary>
+        public bool Duel;
+        /// <summary>Sent to a player who comes back into this fight while it is running.</summary>
+        public bool Returning;
+
+        public BattleSetup Copy()
+        {
+            BattleSetup copy = (BattleSetup)MemberwiseClone();
+            copy.Party = new List<byte>(Party);
+            return copy;
+        }
 
         public void Write(BinaryWriter w)
         {
@@ -39,6 +50,8 @@ namespace NeverseenCoop
             w.Write(PetHp);
             w.Write(HpPerPlayer);
             w.Write(PowerPerPlayer);
+            w.Write(Duel);
+            w.Write(Returning);
         }
 
         public static BattleSetup Read(BinaryReader r)
@@ -53,6 +66,8 @@ namespace NeverseenCoop
             s.PetHp = r.ReadSingle();
             s.HpPerPlayer = r.ReadSingle();
             s.PowerPerPlayer = r.ReadSingle();
+            s.Duel = r.ReadBoolean();
+            s.Returning = r.ReadBoolean();
             return s;
         }
     }
@@ -88,7 +103,7 @@ namespace NeverseenCoop
                     // Coins still lying around from the last fight are picked up first, like when leaving with the game's own buttons.
                     if (Current != null && now < giveUpAt - 27f && !Current.Manager.loot.checkLootBeforeNavigate()) return;
                     nextNavigate = now + 3f;
-                    Game.Save.stagesState.Location = Next.Setup.Location;
+                    if (!Next.Setup.Duel) Game.Save.stagesState.Location = Next.Setup.Location; // A duel does not move us on the map.
                     Lobby.Navigate(ScenesId.Combat);
                 }
             }
@@ -108,21 +123,21 @@ namespace NeverseenCoop
         public static void OnArenaGone(CombatManager manager)
         {
             if (Current == null || Current.Manager != manager) return;
-            if (!Current.Over) Current.Announce(Msg.Leave, w => w.Write(Session.Me));
+            Current.WalkOut();
             Current = null;
         }
 
         public static void OnPlayerGone(byte id)
         {
-            if (Next != null) Next.Remove(id);
-            if (Current != null) Current.Remove(id);
+            if (Next != null) Next.Remove(id, true);
+            if (Current != null) Current.Remove(id, true);
         }
 
         public static void OnSessionClosed()
         {
             Next = null;
             if (Current == null) return;
-            foreach (byte id in new List<byte>(Current.Party)) if (id != Session.Me) Current.Remove(id);
+            Current.CutOff();
         }
 
         public static void Handle(Msg type, byte from, BinaryReader r)
@@ -138,7 +153,7 @@ namespace NeverseenCoop
     /// each player plays their own hero. Whoever attacks an enemy computes that hit, whoever is attacked computes their own block or dodge,
     /// and the result is sent to the rest.
     /// </summary>
-    public class Fight
+    public partial class Fight
     {
         private const byte PetId = 9, FirstEnemyId = 10, Nobody = 255;
 
@@ -160,10 +175,11 @@ namespace NeverseenCoop
         public bool CaptureId;
         public ActionId StartedId;
         public string WaitingFor { get; private set; }
+        private Transform container;
 
         private byte leader;
         private bool allowDeath;
-        private readonly Dictionary<byte, RemoteHero> puppets = new Dictionary<byte, RemoteHero>();
+        private readonly Dictionary<byte, Fighter> puppets = new Dictionary<byte, Fighter>();
         private readonly List<Queued> early = new List<Queued>();
         private readonly HashSet<byte> loaded = new HashSet<byte>();
         private readonly Dictionary<byte, int> waveReady = new Dictionary<byte, int>();
@@ -191,14 +207,16 @@ namespace NeverseenCoop
             Setup = setup;
             Party = new List<byte>(setup.Party);
             leader = setup.Leader;
+            Returning = setup.Returning;
+            giveUpAt = Time.realtimeSinceStartup + 60f;
         }
 
         // ---------------------------------------------------------------- who is who
 
         private byte IdOf(Fighter f)
         {
-            RemoteHero remote = f as RemoteHero;
-            if (remote != null) return remote.Player.Id;
+            PlayerInfo player = Puppet.PlayerOf(f);
+            if (player != null) return player.Id;
             if (f is FighterHero) return Session.Me;
             if (f is FighterPet) return PetId;
             return (byte)(FirstEnemyId + Manager.enemiesPool.IndexOf(f as FighterEnemy));
@@ -207,7 +225,7 @@ namespace NeverseenCoop
         private Fighter Find(byte id)
         {
             if (id == Session.Me) return Hero;
-            RemoteHero remote;
+            Fighter remote;
             if (puppets.TryGetValue(id, out remote)) return remote;
             if (id == PetId) return petFights ? Manager.pet : null;
             int enemy = id - FirstEnemyId;
@@ -216,8 +234,8 @@ namespace NeverseenCoop
 
         private byte OwnerOf(Fighter f)
         {
-            RemoteHero remote = f as RemoteHero;
-            if (remote != null) return remote.Player.Id;
+            PlayerInfo player = Puppet.PlayerOf(f);
+            if (player != null) return player.Id;
             return f is FighterHero ? Session.Me : leader;
         }
 
@@ -227,7 +245,7 @@ namespace NeverseenCoop
         public bool Resolves(Fighter attacker, Fighter target)
         {
             if (target is FighterHero) return true;
-            if (target is RemoteHero) return false;
+            if (Puppet.PlayerOf(target) != null) return false;
             return Owns(attacker);
         }
 
@@ -255,66 +273,70 @@ namespace NeverseenCoop
             Manager = m;
             m.ui = ui;
             m.loot = loot;
-            m.stagesState.Location = Setup.Location;
+            if (!Duel) m.stagesState.Location = Setup.Location;
             CombatManager.IsEndless = Setup.Location == "Town";
             if (CombatManager.IsEndless) m.endlessState.StageIndex = Setup.EndlessIndex;
             m.CurrStageData = CombatManager.IsEndless ? m.endlessGenerator.GetNext() : m.stagesData.Get(Setup.Location);
             m.stageLevel = CombatManager.IsEndless ? m.endlessGenerator.GetEnemyLevel() : m.stagesState.GetEnemyLevel(m.CurrStageData.Id);
-            m.stateInitial = m.stagesState.GetState(m.CurrStageData.Id);
-            Music.PlayBattle(m.CurrStageData.StoryBoss, m.CurrStageData.LastEnemyInCenter);
+            m.stateInitial = Duel ? StageState.Complete : m.stagesState.GetState(m.CurrStageData.Id);
+            Music.PlayBattle(Duel || m.CurrStageData.StoryBoss, Duel ? NpcId.None : m.CurrStageData.LastEnemyInCenter);
             FighterAction.FighterActing = null;
             m.hero.HeroUI = ui.HeroUI;
 
             DiContainer di = UnityEngine.Object.FindObjectOfType<SceneContext>().Container;
             m.Allies = new List<Fighter>();
-            foreach (byte id in Party)
+            // Everybody has to come to the same answer about the pet and the places, even if someone just left.
+            petFights = Setup.Pet != NpcId.None && Setup.Party.Count == 2 && !Duel;
+            this.container = container;
+            PrepareAllyPanels(di, ui, Places);
+            for (int slot = 0; slot < Setup.Party.Count; slot++)
             {
-                if (id == Session.Me) { m.Allies.Add(m.hero); continue; }
+                byte id = Setup.Party[slot];
+                if (id == Session.Me)
+                {
+                    m.Allies.Add(m.hero);
+                    PlaceAlly(m.hero, Duel ? 0 : slot);
+                    m.hero.OnDie += m.onAllyDie;
+                    continue;
+                }
                 PlayerInfo info = Session.Get(id);
-                if (info == null || info.Skin == null) continue;
+                if (Duel || id == Nobody || !Party.Contains(id) || info == null || info.Skin == null) continue;
                 RemoteHero remote = di.InstantiateComponentOnNewGameObject<RemoteHero>();
                 remote.SetPlayer(info);
                 puppets[id] = remote;
                 m.Allies.Add(remote);
+                PlaceAlly(remote, slot);
+                remote.OnDie += m.onAllyDie;
             }
             UnityEngine.Object.Destroy(m.merc);
-            petFights = Setup.Pet != NpcId.None && Setup.Party.Count == 2; // Everybody has to come to the same answer, even if someone just left.
             if (petFights)
             {
                 m.pet.SetPet(Setup.Pet, Setup.PetLevel);
                 m.Allies.Add(m.pet);
+                PlaceAlly(m.pet, Places - 1);
+                m.pet.OnDie += m.onAllyDie;
+                m.pet.HealthPool.Set(Setup.PetHp);
             }
             else UnityEngine.Object.Destroy(m.pet);
 
-            PrepareAllyPanels(di, ui, m.Allies.Count);
-            int order = 0;
-            for (int i = 0; i < m.Allies.Count; i++)
+            int order = -1;
+            if (Duel) PlaceRival(m, di, container, ui);
+            else
             {
-                Fighter ally = m.Allies[i];
-                ally.SetFighterUI(ui.AlliesUI[i]);
-                ally.SetFighter(AllyPosition(m.settings, m.Allies.Count, i));
-                ally.Display.Set(container);
-                ally.ActionManager.OnEndAction += m.onFighterEndAction;
-                ally.OnDie += m.onAllyDie;
-                ally.Anim.SortOrderOrigin = order += 5;
-                ally.UI.Display.SetPos(AllyPanelPosition(m.settings, m.Allies.Count, i));
-            }
-            if (petFights) m.pet.HealthPool.Set(Setup.PetHp);
-            m.hero.Pickpocket += m.onPickpocket;
-
-            order = -1;
-            m.enemiesPool = new List<FighterEnemy>();
-            m.Enemies = new List<FighterEnemy>();
-            for (int i = 0; i < 3; i++)
-            {
-                FighterEnemy enemy = m.enemyFactory.Create();
-                m.enemiesPool.Add(enemy);
-                enemy.SetFighter(Vector2.zero);
-                enemy.Display.Set(container);
-                enemy.SetFighterUI(ui.EnemiesUI[i]);
-                enemy.ActionManager.OnEndAction += m.onFighterEndAction;
-                enemy.OnDie += m.onEnemyDie;
-                enemy.Anim.SortOrderOrigin = order += 5;
+                m.hero.Pickpocket += m.onPickpocket;
+                m.enemiesPool = new List<FighterEnemy>();
+                m.Enemies = new List<FighterEnemy>();
+                for (int i = 0; i < 3; i++)
+                {
+                    FighterEnemy enemy = m.enemyFactory.Create();
+                    m.enemiesPool.Add(enemy);
+                    enemy.SetFighter(Vector2.zero);
+                    enemy.Display.Set(container);
+                    enemy.SetFighterUI(ui.EnemiesUI[i]);
+                    enemy.ActionManager.OnEndAction += m.onFighterEndAction;
+                    enemy.OnDie += m.onEnemyDie;
+                    enemy.Anim.SortOrderOrigin = order += 5;
+                }
             }
             m.currSortingOrder = order;
             m.waveNum = 0;
@@ -323,14 +345,19 @@ namespace NeverseenCoop
             m.heroControler.start();
             m.targetControler.stop();
             loot.CurrStageData = m.CurrStageData;
-            ui.WaveView.Set(m.CurrStageData.NbWaves);
+            ui.WaveView.Set(Duel ? 1 : m.CurrStageData.NbWaves);
             ui.ButtonBack.Clicked += m.onBack;
-            string title = CombatManager.IsEndless
+            string title = Duel ? HeroState.Name + " vs " + rivalName : CombatManager.IsEndless
                 ? Loc.Get("Interface/PopUp/Endless/Stage") + " " + (m.endlessState.StageIndex + 1)
                 : m.CurrStageData.TitleLocalized;
             DOVirtual.DelayedCall(0.5f, delegate { ui.DisplayIntro(title); }, false).SetId(CombatManager.DelayedCallIntro);
-            DOVirtual.DelayedCall(m.settings.CombatStartDelay, m.createWave, false).SetId(CombatManager.DelayedCallCreateWave);
             DOVirtual.DelayedCall(m.settings.SpawnDelay, m.spawnAllies, false).SetId(CombatManager.DelayedCallSpawn);
+            if (Duel)
+            {
+                if (rival != null) DOVirtual.DelayedCall(m.settings.SpawnDelay, rival.Spawn, false).SetId(CombatManager.DelayedCallSpawn);
+                DOVirtual.DelayedCall(m.settings.CombatStartDelay + m.settings.SpawnDuration, StartDuel, false).SetId(CombatManager.DelayedCallCreateWave);
+            }
+            else DOVirtual.DelayedCall(m.settings.CombatStartDelay, m.createWave, false).SetId(CombatManager.DelayedCallCreateWave);
 
             Built = true;
             loadDeadline = Time.realtimeSinceStartup + 30f;
@@ -340,6 +367,20 @@ namespace NeverseenCoop
                 using (BinaryReader r = new BinaryReader(new MemoryStream(q.Body))) Execute(q.Type, q.From, r);
             early.Clear();
             Plugin.Log.LogInfo("Shared fight at " + Setup.Location + ", party " + Party.Count + ", leader " + leader);
+        }
+
+        /// <summary>How many places our side of the arena has. A place stays free when its player is gone.</summary>
+        private int Places { get { return Duel ? 1 : Setup.Party.Count + (petFights ? 1 : 0); } }
+
+        private void PlaceAlly(Fighter ally, int place)
+        {
+            CombatManager m = Manager;
+            ally.SetFighterUI(m.ui.AlliesUI[place]);
+            ally.SetFighter(AllyPosition(m.settings, Places, place));
+            ally.Display.Set(container);
+            ally.ActionManager.OnEndAction += m.onFighterEndAction;
+            ally.Anim.SortOrderOrigin = (place + 1) * 5;
+            ally.UI.Display.SetPos(AllyPanelPosition(m.settings, Places, place));
         }
 
         private static void PrepareAllyPanels(DiContainer di, CombatUI ui, int count)
@@ -421,6 +462,7 @@ namespace NeverseenCoop
             try { Manager.createWave(); }
             finally { creatingWave = false; }
             for (int i = 0; i < Manager.Enemies.Count && i < wave.Hp.Length; i++) Manager.Enemies[i].HealthPool.Set(wave.Hp[i]);
+            CatchUpWave();
         }
 
         private bool ReadyForWave(byte player)
@@ -438,6 +480,7 @@ namespace NeverseenCoop
 
         public void LocalWaveReady()
         {
+            CatchUpStatuses();
             waveReady[Session.Me] = Manager.waveNum;
             Announce(Msg.WaveReady, w => w.Write(Manager.waveNum));
         }
@@ -447,16 +490,31 @@ namespace NeverseenCoop
         public void Update()
         {
             if (sentAway && !ScenesManager.Transitioning) { sentAway = false; Game.Navigate(ScenesId.Map); }
+            if (Over && IsLeader) CloseDoor();
             if (Over || Manager == null) { WaitingFor = null; return; }
+            if (Returning)
+            {
+                WaitingFor = Session.NameOf(leader);
+                if (Time.realtimeSinceStartup > giveUpAt) GiveUpReturning(Txt.T("Nie udało się wrócić do walki", "Could not get back into the fight"));
+                return;
+            }
             ReportIdle();
             if (!IsLeader)
             {
-                if (!loaded.Contains(leader) && Time.realtimeSinceStartup > loadDeadline) { Remove(leader); return; } // They never got here.
+                if (!loaded.Contains(leader) && Time.realtimeSinceStartup > loadDeadline) { Remove(leader, Duel); return; } // They never got here.
                 FollowWave();
                 ReportPriority();
                 WaitingFor = ReadyForWave(Session.Me) ? MissingForWave() : null;
                 return;
             }
+            if (Duel && !loaded.Contains(rival.Player.Id) && Time.realtimeSinceStartup > loadDeadline)
+            {
+                byte late = rival.Player.Id;
+                Announce(Msg.Leave, w => w.Write(late));
+                Remove(late, true);
+                return;
+            }
+            if (!Duel) WatchForReturns();
             RunTurns();
         }
 
@@ -515,7 +573,8 @@ namespace NeverseenCoop
                 {
                     Plugin.Log.LogWarning("No answer to a turn from player " + awaiting);
                     awaiting = Nobody;
-                    Manager.allyTurnIndex++;
+                    if (Duel) Manager.allyTurnIndex = 0;
+                    else Manager.allyTurnIndex++;
                 }
                 return;
             }
@@ -533,7 +592,9 @@ namespace NeverseenCoop
             if (Time.time < nextTurnAt) return;
             nextTurnAt = -1f;
             lagSince = -1f;
-            DoTurn();
+            if (arrived) LetIn();
+            else if (Duel) DoDuelTurn();
+            else DoTurn();
         }
 
         private void DoTurn()
@@ -550,7 +611,7 @@ namespace NeverseenCoop
             if (m.heroControler.CheckTotalPriority()) return;
             foreach (byte id in wantsPriority)
             {
-                RemoteHero remote;
+                Fighter remote;
                 if (!puppets.TryGetValue(id, out remote) || remote.State.Dead) continue;
                 wantsPriority.Remove(id);
                 GiveTurn(id, true);
@@ -598,7 +659,7 @@ namespace NeverseenCoop
                     return;
                 }
                 counts = Hero.TryExecuteTurn().CountAsTurn;
-                if (counts) m.heroControler.CountTurn();
+                if (counts) { m.heroControler.CountTurn(); myTurns++; }
             }
             finally
             {
@@ -620,6 +681,7 @@ namespace NeverseenCoop
         {
             acts++;
             Fighter f = action.fighter;
+            lastActor = f;
             ActionDataStru data = action.CurrData;
             bool withData = f is FighterHero;
             ActionId id = deflect ? action.CurrId : StartedId;
@@ -633,6 +695,10 @@ namespace NeverseenCoop
                 foreach (Fighter t in action.currTargets) w.Write(t == null ? Nobody : IdOf(t));
                 w.Write(withData);
                 if (!withData) return;
+                float extra = action.omnisoulMagicBowPowerMod;
+                w.Write(action.heroStats.MeleeDmg());
+                w.Write(action.heroStats.MagicDmg() * extra);
+                w.Write(action.heroStats.RangeDmg() * extra);
                 w.Write((byte)data.Reach);
                 w.Write((byte)data.Element);
                 w.Write((byte)data.TargetType);
@@ -655,8 +721,10 @@ namespace NeverseenCoop
             int n = r.ReadByte();
             for (int i = 0; i < n; i++) { Fighter t = Find(r.ReadByte()); if (t != null) targets.Add(t); }
             ActionDataStru data = null;
+            float[] omnisoul = null;
             if (r.ReadBoolean())
             {
+                omnisoul = new[] { r.ReadSingle(), r.ReadSingle(), r.ReadSingle() };
                 Reach reach = (Reach)r.ReadByte();
                 Element element = (Element)r.ReadByte();
                 data = new ActionDataStru(null, "", reach, element, (Target)r.ReadByte());
@@ -666,9 +734,12 @@ namespace NeverseenCoop
                 int properties = r.ReadByte();
                 if (properties > 0) data.Properties = new List<Property>();
                 for (int i = 0; i < properties; i++) data.Properties.Add(new Property((PropId)r.ReadByte(), r.ReadSingle()));
+                if (Duel && data.Properties != null) data.Properties.RemoveAll(p => p.Id == PropId.Death); // Daggers may kill any enemy at once, but not a friend.
             }
+            lastActor = f;
             if (Over || f == null || f.State.Dead || targets.Count == 0) return;
             if (f is FighterEnemy) Manager.heroControler.ResetProcs();
+            if (f is Rival) ((Rival)f).Omnisoul = omnisoul;
             FighterAction action = f.ActionManager;
             Applying = true;
             ReplayTargets = targets;
@@ -748,7 +819,7 @@ namespace NeverseenCoop
                         main.Status.AddStatus(new Status(StatusId.Burn, 2 + RingStats.Instance.BurnDurationBonus), action.CurrPower);
                     if (me.TryRing(RingEffect.PoisonMeleeChance, RingStats.Instance.PoisonMeleeChance))
                         main.Status.AddStatus(Status.Poison, me.Hero.SkillStats.PoisonDmg());
-                    if (action.CurrId != ActionId.AtkSelf) me.TryPickpocket(main);
+                    if (action.CurrId != ActionId.AtkSelf && !Duel) me.TryPickpocket(main);
                 }
             }
             if (action.CurrId == ActionId.SelfExplodeMega) attacker.Anim.SetAlpha(0f);
@@ -763,10 +834,9 @@ namespace NeverseenCoop
             if (attacker == null || target == null || attacker.ActionManager.CurrData == null) return;
             bool success = (flags & 1) != 0, dodged = (flags & 2) != 0, blocked = (flags & 4) != 0;
             attacker.ActionManager.SuperCritical = (flags & 16) != 0;
-            RemoteHero remote = target as RemoteHero;
             if (blocked)
             {
-                if (remote != null) remote.ShowBlocked();
+                if (Puppet.PlayerOf(target) != null) Puppet.ShowBlocked(target);
                 if (attacker.ActionManager.CurrData.Reach == Reach.Melee && !attacker.State.Dead) attacker.GetBlocked((flags & 8) != 0);
             }
             else if (success && !target.State.Dead && target.Anim.CanBeCut && !target.Status.Manager.Has(StatusId.Shield))
@@ -781,7 +851,12 @@ namespace NeverseenCoop
 
         public void SendDamage(Fighter f, float value, DmgText type)
         {
-            Announce(Msg.Hp, w => { w.Write(IdOf(f)); w.Write(value); w.Write((byte)type); });
+            byte who = f is FighterEnemy && !(f is Rival) ? CreditFor(f, value, type) : Nobody;
+            float left = f.HealthPool.Curr, counted = who == Nobody ? 0f : Mathf.Clamp(value, 0f, left);
+            bool lastPhase = !(f is FighterEnemy) || ((FighterEnemy)f).Id != NpcId.Soph || ((FighterEnemy)f).Phase == 2;
+            bool kill = counted > 0f && value >= left && lastPhase;
+            Credit(who, counted, kill);
+            Announce(Msg.Hp, w => { w.Write(IdOf(f)); w.Write(value); w.Write((byte)type); w.Write(who); w.Write(counted); w.Write(kill); });
         }
 
         public void SendHeal(Fighter f, float ratio)
@@ -791,7 +866,9 @@ namespace NeverseenCoop
 
         public void SendStatus(Fighter f, Status status, float power)
         {
-            Announce(Msg.StatusAdd, w => { w.Write(IdOf(f)); w.Write((byte)status.Id); w.Write(status.Duration); w.Write(power); });
+            byte who = WhoIs(lastActor);
+            RememberStatus(f, status.Id, who);
+            Announce(Msg.StatusAdd, w => { w.Write(IdOf(f)); w.Write((byte)status.Id); w.Write(status.Duration); w.Write(power); w.Write(who); });
         }
 
         public void SendTick(Fighter f)
@@ -841,9 +918,29 @@ namespace NeverseenCoop
 
         // ---------------------------------------------------------------- people leaving
 
-        public void Remove(byte id)
+        /// <summary>Our own way out, by the back button or by closing the game.</summary>
+        public void WalkOut()
         {
+            if (Over) return;
+            if (IsLeader) CloseDoor(); // The next leader opens it again.
+            // Whoever closes the whole game may still come back into the fight, so for the others that is a lost connection.
+            if (Duel || !Overlay.Quitting) Announce(Msg.Leave, w => w.Write(Session.Me));
+            if (Duel && rival != null) Duels.Count(rivalName, false);
+        }
+
+        /// <summary>Lost means that the connection broke, so this player may come back.</summary>
+        public void Remove(byte id, bool lost = false)
+        {
+            offered.Remove(id);
+            wantBack.Remove(id);
+            if (id == arriving) { arriving = Nobody; arrived = false; }
             if (!Party.Remove(id)) return;
+            if (Returning)
+            {
+                if (Built && id == Session.Me) GiveUpReturning(Txt.T("Walka skończyła się przed Twoim powrotem", "The fight ended before you got back"));
+                else if (id == leader) GiveUpReturning(Txt.T("Nie udało się wrócić do walki", "Could not get back into the fight"));
+                return;
+            }
             loaded.Remove(id);
             wantsPriority.Remove(id);
             if (awaiting == id) awaiting = Nobody;
@@ -857,8 +954,20 @@ namespace NeverseenCoop
                 sentAway = true; // This usually comes while the arena still fades in, when the game ignores a change of place.
                 return;
             }
-            RemoteHero remote;
-            if (puppets.TryGetValue(id, out remote)) Kill(remote, false);
+            Fighter remote;
+            int slot = Setup.Party.IndexOf(id);
+            if (slot >= 0) Setup.Party[slot] = Nobody; // Somebody else may get this number later.
+            if (puppets.TryGetValue(id, out remote))
+            {
+                if (lost && !Duel)
+                    gone.Add(new Gone
+                    {
+                        Slot = (byte)slot, Name = Puppet.PlayerOf(remote).Name, Id = id, Body = remote,
+                        Health = remote.State.Dead ? 0f : remote.HealthPool.Ratio
+                    });
+                noContest = lost;
+                Kill(remote, false);
+            }
             if (lostLeader && IsLeader && !Over) TakeLead();
         }
 
@@ -890,9 +999,17 @@ namespace NeverseenCoop
         private void Execute(Msg type, byte from, BinaryReader r)
         {
             if (Manager == null) return;
+            if (Returning && type != Msg.Snapshot && type != Msg.Leave) return; // The snapshot already contains it.
             switch (type)
             {
-                case Msg.Ready: loaded.Add(from); return;
+                case Msg.Ready:
+                    if (from == arriving) arrived = true;
+                    else loaded.Add(from);
+                    return;
+                case Msg.Raise: ShowRaise(from, r.ReadByte()); return;
+                case Msg.Back: TakeBack(r.ReadByte(), r.ReadByte(), r.ReadSingle(), r.ReadBoolean()); return;
+                case Msg.Snapshot: if (Returning) ReadSnapshot(r); return;
+                case Msg.Boost: Boost(from, r.ReadSingle()); return;
                 case Msg.Leave: Remove(r.ReadByte()); return;
                 case Msg.WaveReady: waveReady[from] = r.ReadInt32(); return;
                 case Msg.Turn: TakeTurn(r.ReadBoolean()); return;
@@ -905,8 +1022,10 @@ namespace NeverseenCoop
                     bool counted = r.ReadBoolean();
                     if (awaiting != from) return;
                     awaiting = Nobody;
-                    RemoteHero who;
-                    if (counted && puppets.TryGetValue(from, out who) && Manager.Allies.Contains(who)) Manager.allyTurnIndex++;
+                    Fighter who;
+                    if (!counted) return;
+                    if (Duel) Manager.allyTurnIndex = 0;
+                    else if (puppets.TryGetValue(from, out who) && Manager.Allies.Contains(who)) Manager.allyTurnIndex++;
                     return;
                 case Msg.Wave:
                     WaveInfo wave = new WaveInfo { Num = r.ReadInt32(), Level = r.ReadInt32(), Hp = new float[r.ReadByte()] };
@@ -938,16 +1057,25 @@ namespace NeverseenCoop
                     ShowTamed(tamed);
                     return;
                 case Msg.Stance:
-                    RemoteHero remote = Find(from) as RemoteHero;
+                    Fighter remote = Find(from);
                     byte stance = r.ReadByte();
                     string animation = r.ReadString();
                     if (remote == null || remote.State.Dead) return;
-                    if (stance == 1) remote.ShowBlocking();
-                    else if (stance == 0) remote.StopBlocking();
-                    else remote.ShowDodge(animation);
+                    if (stance == 1) Puppet.ShowBlocking(remote);
+                    else if (stance == 0) Puppet.StopBlocking(remote);
+                    else Puppet.ShowDodge(remote, animation);
                     return;
             }
             Fighter f = Find(r.ReadByte());
+            float value = 0f;
+            DmgText look = DmgText.Normal;
+            if (type == Msg.Hp) // Counted even when the enemy is already gone here.
+            {
+                value = r.ReadSingle();
+                look = (DmgText)r.ReadByte();
+                byte by = r.ReadByte();
+                Credit(by, r.ReadSingle(), r.ReadBoolean());
+            }
             if (f == null || f.State.Dead) return;
             Applying = true;
             try
@@ -955,8 +1083,7 @@ namespace NeverseenCoop
                 switch (type)
                 {
                     case Msg.Hp:
-                        float damage = r.ReadSingle();
-                        f.GetDamage(damage, (DmgText)r.ReadByte());
+                        f.GetDamage(value, look);
                         break;
                     case Msg.Heal:
                         f.ActionManager.Fx.Property(PropId.Heal, f);
@@ -964,7 +1091,9 @@ namespace NeverseenCoop
                         break;
                     case Msg.StatusAdd:
                         Status status = new Status((StatusId)r.ReadByte(), r.ReadInt32());
-                        f.Status.AddStatus(status, r.ReadSingle());
+                        float strength = r.ReadSingle();
+                        RememberStatus(f, status.Id, r.ReadByte());
+                        f.Status.AddStatus(status, strength);
                         break;
                     case Msg.StatusTick:
                         if (f is FighterEnemy) Manager.heroControler.ResetProcs();

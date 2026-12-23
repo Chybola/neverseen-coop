@@ -21,13 +21,14 @@ namespace NeverseenCoop
     [BepInPlugin("neverseen.coop", "Neverseen Co-op", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "1.1.0";
+        public const string Version = "2.0.0";
         /// <summary>Changes only when two versions could no longer play together.</summary>
-        public const string Network = "1.0.0";
+        public const string Network = "2.0.0";
         public const int MaxPlayers = 4;
         public const int DiscoveryPort = 26951;
         /// <summary>The most that enemies can gain per extra player; 5 means 500 percent.</summary>
         public const float MostExtra = 5f;
+        /// <summary>F7 always means yes: to an invitation, and during a fight to helping a fallen friend up.</summary>
         public const KeyCode JoinKey = KeyCode.F7, DeclineKey = KeyCode.F8;
 
         public static ManualLogSource Log;
@@ -36,7 +37,9 @@ namespace NeverseenCoop
         private static ConfigEntry<int> port;
         private static ConfigEntry<string> lastAddress, language;
         private static ConfigEntry<float> enemyHealth, enemyPower;
-        private static ConfigEntry<KeyCode> menuKey;
+        private static ConfigEntry<KeyCode> menuKey, messageKey;
+        private static ConfigEntry<bool> lookForUpdates;
+        private static Plugin instance;
 
         public static int Port { get { return port.Value; } }
         public static float EnemyHealth
@@ -54,11 +57,18 @@ namespace NeverseenCoop
         /// <summary>"auto", "pl" or "en".</summary>
         public static string Language { get { return Txt.Mode; } set { language.Value = Txt.Mode = value; } }
         public static KeyCode MenuKey { get { return menuKey.Value; } }
+        public static KeyCode MessageKey { get { return messageKey.Value; } }
+        public static bool LookForUpdates
+        {
+            get { return lookForUpdates.Value; }
+            set { lookForUpdates.Value = value; instance.StartCoroutine(Updates.Ask()); }
+        }
         public static string LastAddress { get { return lastAddress.Value; } set { lastAddress.Value = value; } }
 
         private void Awake()
         {
             Log = Logger;
+            instance = this;
             port = Config.Bind("Siec", "Port", 26950, "Port TCP dla gry po LAN / IP. | TCP port for LAN / direct games.");
             lastAddress = Config.Bind("Siec", "OstatniAdres", "", "Ostatnio wpisany adres hosta. | Last host address.");
             enemyHealth = Config.Bind("Trudnosc", "ZycieWrogowNaGracza", 100f,
@@ -66,6 +76,9 @@ namespace NeverseenCoop
             enemyPower = Config.Bind("Trudnosc", "SilaWrogowNaGracza", 20f,
                 "O ile procent mocniej bija wrogowie za kazdego dodatkowego gracza w walce. | Extra enemy damage in percent per additional player.");
             menuKey = Config.Bind("Interfejs", "MenuKey", KeyCode.F6, "Klawisz otwierajacy menu co-op. | Key that opens the co-op menu.");
+            messageKey = Config.Bind("Interfejs", "MessageKey", KeyCode.F5, "Klawisz szybkich wiadomosci. | Key for the quick messages.");
+            lookForUpdates = Config.Bind("Interfejs", "LookForUpdates", true,
+                "Przy starcie pyta GitHub o najnowszy numer wersji moda. | Asks GitHub at the start for the newest version number of the mod.");
             language = Config.Bind("Interfejs", "Jezyk", "auto", "auto, pl albo en. | auto, pl or en.");
             Txt.Mode = language.Value.Trim().ToLower();
             if (Txt.Mode != "pl" && Txt.Mode != "en") Txt.Mode = "auto";
@@ -73,6 +86,8 @@ namespace NeverseenCoop
             new Harmony("neverseen.coop").PatchAll(Assembly.GetExecutingAssembly());
             Log.LogInfo("Neverseen Co-op " + Version + " ready");
         }
+
+        private void Start() { StartCoroutine(Updates.Ask()); }
 
         /// <summary>Version 1.0 wrote its F8 into every settings file. Only a key that the player chose is kept.</summary>
         private void TakeOldMenuKey()

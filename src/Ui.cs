@@ -129,6 +129,15 @@ namespace NeverseenCoop
             return i;
         }
 
+        /// <summary>A picture that the game itself loads by name, such as an item.</summary>
+        public static void Icon(RectTransform on, Sprite picture)
+        {
+            Image i = on.gameObject.AddComponent<Image>();
+            i.sprite = picture;
+            i.preserveAspect = true;
+            i.raycastTarget = false;
+        }
+
         /// <summary>The game's dark plate is half transparent, which is hard to read over a bright landscape.</summary>
         public static void Plate(RectTransform on)
         {

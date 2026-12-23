@@ -12,6 +12,8 @@ namespace NeverseenCoop
     public static class Lobby
     {
         public enum Answer { Waiting, Joined, Declined }
+        /// <summary>A stage together, a duel, or the way back into a fight that is still running.</summary>
+        public enum Kind : byte { Stage, Duel, Back }
 
         public class Invitation
         {
@@ -20,6 +22,7 @@ namespace NeverseenCoop
             public string Title;
             public string Location;
             public int Level;
+            public Kind Kind;
         }
 
         private static bool passing;
@@ -30,6 +33,8 @@ namespace NeverseenCoop
         public static bool Gathering { get; private set; }
         public static int Id { get; private set; }
         public static string Title { get; private set; }
+        /// <summary>We are waiting for an answer to a challenge, not for a party.</summary>
+        public static bool Challenging { get; private set; }
         public static readonly SortedDictionary<byte, Answer> Answers = new SortedDictionary<byte, Answer>();
 
         /// <summary>Somebody invites us.</summary>
@@ -58,7 +63,7 @@ namespace NeverseenCoop
             if (passing || scene != ScenesId.Combat || !Session.Active || ScenesManager.Transitioning || !Game.InWorld) return true;
             if (Gathering) return false;
             // Picking the very stage we are invited to (both press "Retry" after a defeat) means joining, not a second party.
-            if (Invited != null && Invited.Location == Game.Save.stagesState.Location) { Accept(); return false; }
+            if (Invited != null && Invited.Kind == Kind.Stage && Invited.Location == Game.Save.stagesState.Location) { Accept(); return false; }
             List<byte> free = new List<byte>();
             string busy = null;
             foreach (PlayerInfo p in Session.Players.Values)
@@ -85,12 +90,51 @@ namespace NeverseenCoop
                 Title = stages.stagesData.Get(location).TitleLocalized;
                 level = stages.GetEnemyLevel(location);
             }
+            Challenging = false;
+            Invite(free, level);
+            return false;
+        }
+
+        private static void Invite(List<byte> players, int level)
+        {
             Id = (Session.Me + 1) * 100000 + ++counter;
             Answers.Clear();
-            foreach (byte id in free) Answers[id] = Answer.Waiting;
+            foreach (byte id in players) Answers[id] = Answer.Waiting;
             Gathering = true;
-            foreach (byte id in free) Session.Send(Msg.Invite, id, w => { w.Write(Id); w.Write(Title); w.Write(location); w.Write(level); });
+            foreach (byte id in players)
+                Session.Send(Msg.Invite, id, w =>
+                {
+                    w.Write(Id); w.Write(Title); w.Write(location); w.Write(level); w.Write((byte)(Challenging ? Kind.Duel : Kind.Stage));
+                });
             Decline(); // After our own invitation, so that the other side still counts as gathering when it arrives.
+        }
+
+        /// <summary>Asks one player for a duel.</summary>
+        public static void Challenge(byte rival)
+        {
+            PlayerInfo p = Session.Get(rival);
+            if (p == null || Gathering || Battle.Next != null || !Ready()) return;
+            if (!p.HasHero || !p.CanJoin) { Overlay.Toast(p.Name + Txt.T(" jest teraz zajęty", " is busy right now"), false); return; }
+            Challenging = true;
+            location = Duels.PickArena();
+            Title = Txt.T("Pojedynek", "Duel");
+            Invite(new List<byte> { rival }, 0);
+        }
+
+        /// <summary>We are still in our own copy of the very fight that this invitation leads back to.</summary>
+        private static bool FromLostFight(Invitation i)
+        {
+            return i.Kind == Kind.Back && Battle.On && !Battle.Current.Over && Battle.Current.LostId == i.Id;
+        }
+
+        /// <summary>Nothing would get lost if we went into a fight now. Says what stands in the way.</summary>
+        private static bool Ready()
+        {
+            if (Battle.On && Battle.Current.Over && !Battle.Current.LootTaken())
+                Overlay.Toast(Txt.T("Najpierw otwórz skrzynię i zbierz łupy", "Open the chest and collect the loot first"), false);
+            else if (!Game.CanJoinFight)
+                Overlay.Toast(Txt.T("Najpierw dokończ rozmowę albo zamknij okno", "Finish the conversation or close the window first"), false);
+            else return true;
             return false;
         }
 
@@ -109,19 +153,20 @@ namespace NeverseenCoop
             BattleSetup setup = new BattleSetup
             {
                 Id = Id, Leader = Session.Me, Location = location, EndlessIndex = Game.Save.endlessState.StageIndex,
-                HpPerPlayer = Rules.Health, PowerPerPlayer = Rules.Power
+                HpPerPlayer = Rules.Health, PowerPerPlayer = Rules.Power, Duel = Challenging
             };
             setup.Party.Add(Session.Me);
             foreach (KeyValuePair<byte, Answer> a in Answers) if (a.Value == Answer.Joined) setup.Party.Add(a.Key);
             if (setup.Party.Count == 1)
             {
                 Session.Send(Msg.InviteCancel, Session.All, w => w.Write(Id));
+                if (Challenging) { Overlay.Toast(Txt.T("Pojedynek odrzucony", "The duel was declined"), false); return; }
                 Game.Save.stagesState.Location = location;
                 Navigate(ScenesId.Combat);
                 return;
             }
             NpcId pet = Game.Save.petState.Equipped;
-            if (pet != NpcId.None)
+            if (pet != NpcId.None && !Challenging)
             {
                 XpPet xp = Game.Resolve<XpPet>();
                 setup.Pet = pet;
@@ -136,16 +181,7 @@ namespace NeverseenCoop
         public static void Accept()
         {
             if (Invited == null || Accepted) return;
-            if (Battle.On && Battle.Current.Over && !Battle.Current.LootTaken())
-            {
-                Overlay.Toast(Txt.T("Najpierw otwórz skrzynię i zbierz łupy", "Open the chest and collect the loot first"), false);
-                return;
-            }
-            if (!Game.CanJoinFight)
-            {
-                Overlay.Toast(Txt.T("Najpierw dokończ rozmowę albo zamknij okno", "Finish the conversation or close the window first"), false);
-                return;
-            }
+            if (FromLostFight(Invited) ? !Game.NothingOpen : !Ready()) return;
             Accepted = true;
             Session.PushStatusNow();
             Session.Send(Msg.Join, Invited.Leader, w => w.Write(Invited.Id));
@@ -175,7 +211,10 @@ namespace NeverseenCoop
                 if (!waiting) StartFight();
             }
             // Somebody who wandered into a shop dialog can still answer, but leaving for the title screen or a fight of their own ends it.
-            if (Invited != null && !Game.CanBeInvited) Decline();
+            if (Invited == null || Game.CanBeInvited || FromLostFight(Invited)) return;
+            if (Invited.Kind != Kind.Back) { Decline(); return; }
+            Invited = null; // Not a no: the way back is offered again when we are free.
+            Accepted = false;
         }
 
         public static void Handle(Msg type, byte from, BinaryReader r)
@@ -183,22 +222,24 @@ namespace NeverseenCoop
             switch (type)
             {
                 case Msg.Invite:
-                    Invitation invitation = new Invitation { Leader = from, Id = r.ReadInt32(), Title = r.ReadString(), Location = r.ReadString(), Level = r.ReadInt32() };
+                    Invitation invitation = new Invitation { Leader = from, Id = r.ReadInt32(), Title = r.ReadString(), Location = r.ReadString(), Level = r.ReadInt32(), Kind = (Kind)r.ReadByte() };
                     Answer answer;
                     // Two players picked a stage at the same moment: the one with the lower number leads, the other one follows.
                     bool crossed = Gathering && Answers.TryGetValue(from, out answer) && answer == Answer.Waiting;
                     bool lead = Gathering && (!crossed || Session.Me < from);
-                    bool haveBetter = Invited != null && (Accepted || (Invited.Location == invitation.Location && Invited.Leader < from));
-                    if (!Game.CanBeInvited || Battle.Next != null || lead || haveBetter)
+                    bool haveBetter = Invited != null && Invited.Id != invitation.Id && (Accepted || (Invited.Location == invitation.Location && Invited.Leader < from));
+                    if (!Game.CanBeInvited && !FromLostFight(invitation) || Battle.Next != null || lead || haveBetter)
                     {
+                        if (invitation.Kind == Kind.Back && !haveBetter) break;
                         Session.Send(Msg.Decline, from, w => w.Write(invitation.Id));
                         break;
                     }
                     // The leader may play in another language. Endless stages have no name of their own, so their text stays.
                     var stagesHere = Game.Save.stagesState.stagesData.Data;
-                    if (invitation.Location != "Town" && stagesHere != null && stagesHere.ContainsKey(invitation.Location))
+                    if (invitation.Kind == Kind.Duel) invitation.Title = Txt.T("Pojedynek", "Duel");
+                    else if (invitation.Location != "Town" && stagesHere != null && stagesHere.ContainsKey(invitation.Location))
                         invitation.Title = stagesHere[invitation.Location].TitleLocalized;
-                    bool sameStage = crossed && location == invitation.Location;
+                    bool sameStage = crossed && Challenging == (invitation.Kind == Kind.Duel) && (Challenging || location == invitation.Location);
                     Cancel();
                     Decline();
                     Invited = invitation;
@@ -211,8 +252,17 @@ namespace NeverseenCoop
                     break;
                 case Msg.Join:
                 case Msg.Decline:
-                    if (r.ReadInt32() == Id && Gathering && Answers.ContainsKey(from))
-                        Answers[from] = type == Msg.Join ? Answer.Joined : Answer.Declined;
+                    int about = r.ReadInt32();
+                    if (about == Id && Gathering && Answers.ContainsKey(from)) Answers[from] = type == Msg.Join ? Answer.Joined : Answer.Declined;
+                    else if (Battle.Current != null && Battle.Current.Setup.Id == about) Battle.Current.AnswerReturn(from, type == Msg.Join);
+                    break;
+                case Msg.Return:
+                    BattleSetup back = BattleSetup.Read(r);
+                    if (Invited == null || Invited.Id != back.Id) break;
+                    Invited = null;
+                    Accepted = false;
+                    Cancel();
+                    Battle.Begin(back);
                     break;
                 case Msg.Start:
                     BattleSetup setup = BattleSetup.Read(r);
