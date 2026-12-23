@@ -15,6 +15,8 @@ Everyone makes their own hero. Gold, home, camp, town and map progress are share
 | ![Two heroes in one fight](docs/fight.png) | ![The shared island](docs/town.png) |
 | ![An invitation to a fight](docs/invitation.png) | ![Hosting or joining a game](docs/play-together.png) |
 
+The pictures show version 1.0. Since 1.1 the menu is on F6, and F7 / F8 answer an invitation.
+
 ## Features
 
 - Play through **Steam invitations**, on a **LAN**, or over Radmin VPN / Hamachi. Up to 4 players.
