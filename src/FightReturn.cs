@@ -225,7 +225,10 @@ namespace NeverseenCoop
             w.Write(status.poisonStack);
             w.Write(status.ShieldProtectRatio);
             foreach (StatusId id in System.Enum.GetValues(typeof(StatusId)))
-                w.Write(status.Manager.Has(id) ? status.Manager.status[id].Counter.LoopLeft : 0);
+            {
+                Counter time = status.Manager.status[id].Counter;
+                w.Write(!status.Manager.Has(id) ? 0 : time.LoopTotal < 0 ? -1 : time.LoopLeft); // -1 lasts until the end of the fight.
+            }
         }
 
         private static void ReadStatus(BinaryReader r, FighterStatus status)
@@ -237,7 +240,7 @@ namespace NeverseenCoop
             foreach (StatusId id in System.Enum.GetValues(typeof(StatusId)))
             {
                 int left = r.ReadInt32();
-                if (left > 0) status.Manager.Add(id, left, id == StatusId.Poison ? "x" + status.poisonStack : "");
+                if (left != 0) status.Manager.Add(id, left, id == StatusId.Poison ? "x" + status.poisonStack : "");
             }
         }
 
