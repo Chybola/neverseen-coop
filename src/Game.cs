@@ -149,7 +149,11 @@ namespace NeverseenCoop
             if (File.Exists(path)) File.Copy(path, path + ".old", true);
             File.Copy(fresh, path, true);
             File.Delete(fresh);
+            written++;
         }
+
+        /// <summary>How many times a co-op slot was saved.</summary>
+        private static int written;
 
         public static string ReadSolo(int slot) { return solo == null ? "" : ReadCopy(solo + slot); }
 
@@ -242,8 +246,13 @@ namespace NeverseenCoop
         public static void SaveBeforeLeaving()
         {
             if (!Coop || !Game.InWorld) return;
+            int before = written;
             try { Game.Save.Save(); }
-            catch (Exception e) { Plugin.Log.LogWarning("Saving failed: " + e.Message); }
+            catch (Exception e)
+            {
+                // When the game closes, its note "saved" is gone already. The save itself is complete by then.
+                if (written == before) Plugin.Log.LogWarning("Saving failed: " + e.GetType().Name + " " + e.Message + " " + e.StackTrace);
+            }
         }
 
         /// <summary>Keeps the previous version of a co-op slot next to it, because joining replaces the island with the host's.</summary>

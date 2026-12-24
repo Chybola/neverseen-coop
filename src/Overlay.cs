@@ -1076,16 +1076,18 @@ namespace NeverseenCoop
 
         // ---------------------------------------------------------------- quick messages
 
-        private static bool CanTalk { get { return Session.Active && Session.Players.Count > 1 && Game.InWorld; } }
+        /// <summary>Also alone, because the button is there and has to do something.</summary>
+        private static bool CanTalk { get { return Session.Active && Game.InWorld; } }
 
         private static void ShowPhrases()
         {
             if (saying && (!CanTalk || window.Visible)) Saying = false;
             if (!saying) { phrases.Hide(); history.Hide(); return; }
+            bool alone = Session.Players.Count < 2;
             string deaf = "";
             foreach (PlayerInfo p in Session.Players.Values)
                 if (p.Id != Session.Me && p.Version.Length == 0) deaf += (deaf.Length > 0 ? ", " : "") + Session.NameOf(p.Id);
-            phrases.Show("phrases", deaf, delegate(RectTransform root)
+            phrases.Show("phrases", alone + deaf, delegate(RectTransform root)
             {
                 RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 620f, 100f), 0.5f, 0.5f, 290f, 40f);
                 Ui.Picture(box, "FramePopUp", Color.white);
@@ -1100,7 +1102,8 @@ namespace NeverseenCoop
                 c.Y += 10f;
                 chatField = Ui.Input(c.Row(66f, 6f), typed, Txt.T("Enter - napisz wiadomość", "Enter - write a message"), delegate(string v) { typed = v; });
                 chatField.characterLimit = Chat.MostLetters;
-                c.Text(Txt.T("Środkowy przycisk myszy pokazuje miejsce albo wroga.", "The middle mouse button points at a place or an enemy."), 22, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 4f);
+                if (alone) c.Text(Txt.T("Nikogo tu jeszcze nie ma. Zaproś kolegę: ", "Nobody else is here yet. Invite a friend: ") + Plugin.MenuKey, 26, Warning, Ui.Look.Bold, TextAnchor.MiddleCenter, 4f);
+                else c.Text(Txt.T("Środkowy przycisk myszy pokazuje miejsce albo wroga.", "The middle mouse button points at a place or an enemy."), 22, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 4f);
                 if (deaf.Length > 0)
                     c.Text(deaf + Txt.T(": wersja 2.0, nie zobaczy pisanych wiadomości", ": version 2.0, will not see written messages"), 22, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 0f);
                 box.sizeDelta = new Vector2(620f, c.Y + 38f);

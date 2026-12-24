@@ -216,6 +216,7 @@ namespace NeverseenCoop
             "No", "Nein", "Non", "No", "Нет", "不",
             "You", "Du", "Toi", "Tú", "Ты", "你",
             "Enter - write a message", "Enter - Nachricht schreiben", "Entrée - écrire un message", "Enter - escribir un mensaje", "Enter - написать сообщение", "Enter - 输入消息",
+            "Nobody else is here yet. Invite a friend: ", "Noch ist niemand hier. Lade jemanden ein: ", "Il n'y a encore personne. Invite un ami : ", "Todavía no hay nadie. Invita a un amigo: ", "Здесь пока никого нет. Пригласи друга: ", "这里还没有别人。邀请好友：",
             "Nobody has written anything yet", "Noch hat niemand etwas geschrieben", "Personne n'a encore rien écrit", "Nadie ha escrito nada todavía", "Пока никто ничего не написал", "还没有人发过消息",
             ": version 2.0, will not see written messages", ": Version 2.0, sieht keine geschriebenen Nachrichten", " : version 2.0, ne verra pas les messages écrits",
                 ": versión 2.0, no verá los mensajes escritos", ": версия 2.0, не увидит написанных сообщений", "：版本 2.0，看不到输入的消息",
