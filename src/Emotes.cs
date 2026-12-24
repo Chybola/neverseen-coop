@@ -44,7 +44,7 @@ namespace NeverseenCoop
         {
             if (which < 0 || which >= Count) return; // From a later version.
             Ui.Play("ScoreOK");
-            if (Marks.Emote(from, which)) return;
+            if (Marks.Emote(from, which) || Overlay.EmoteBeside(from, which)) return;
             Overlay.Toast((from == Session.Me ? Txt.T("Ty", "You") : Session.NameOf(from)) + ": " + Name(which), false, 4f, true);
         }
 

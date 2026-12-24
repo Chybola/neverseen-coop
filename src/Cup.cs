@@ -335,7 +335,8 @@ namespace NeverseenCoop
 
         private static void ReadTable(byte from, BinaryReader r)
         {
-            if (mine) return;
+            if (mine && (At == Step.Asking || At == Step.Running)) return;
+            mine = false; // Ours is over, this one belongs to somebody else.
             Step before = At;
             bool known = At == Step.Running && organiser == from;
             organiser = from;

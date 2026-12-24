@@ -52,6 +52,7 @@ namespace NeverseenCoop
         private static readonly Dictionary<byte, Figure> figures = new Dictionary<byte, Figure>();
         private static RectTransform bodies, bars;
         private static Text caption;
+        private static Image sky, ground;
         private static float lastFrame;
 
         /// <summary>Whose fight we look at.</summary>
@@ -87,6 +88,7 @@ namespace NeverseenCoop
             figures.Clear();
             bodies = bars = null;
             caption = null;
+            sky = ground = null;
         }
 
         public static void Reset()
@@ -190,8 +192,30 @@ namespace NeverseenCoop
         // ---------------------------------------------------------------- and what it looks like there
 
         /// <summary>The window is new and still empty.</summary>
-        public static void Show(RectTransform stage, Text about)
+        /// <summary>The colours of the landscape, sky first.</summary>
+        private static Color[] Landscape(Map.EnvironmentId place)
         {
+            switch (place)
+            {
+                case Map.EnvironmentId.Forest: return new[] { new Color(0.36f, 0.55f, 0.50f), new Color(0.36f, 0.46f, 0.25f) };
+                case Map.EnvironmentId.ForestMagic: return new[] { new Color(0.34f, 0.36f, 0.56f), new Color(0.30f, 0.37f, 0.40f) };
+                case Map.EnvironmentId.Swamp: return new[] { new Color(0.45f, 0.50f, 0.38f), new Color(0.32f, 0.34f, 0.22f) };
+                case Map.EnvironmentId.Cave:
+                case Map.EnvironmentId.Grotto: return new[] { new Color(0.20f, 0.19f, 0.24f), new Color(0.33f, 0.30f, 0.30f) };
+                case Map.EnvironmentId.Beach: return new[] { new Color(0.47f, 0.76f, 0.90f), new Color(0.86f, 0.76f, 0.52f) };
+                case Map.EnvironmentId.Ship: return new[] { new Color(0.47f, 0.72f, 0.87f), new Color(0.55f, 0.38f, 0.23f) };
+                case Map.EnvironmentId.MountainHigh:
+                case Map.EnvironmentId.MountainLow:
+                case Map.EnvironmentId.MountainTop: return new[] { new Color(0.60f, 0.76f, 0.88f), new Color(0.68f, 0.72f, 0.76f) };
+                case Map.EnvironmentId.Tower: return new[] { new Color(0.30f, 0.27f, 0.33f), new Color(0.42f, 0.38f, 0.38f) };
+                default: return new[] { new Color(0.47f, 0.72f, 0.87f), new Color(0.56f, 0.66f, 0.36f) };
+            }
+        }
+
+        public static void Show(RectTransform stage, Text about, Image above, Image below)
+        {
+            sky = above;
+            ground = below;
             figures.Clear();
             caption = about;
             bodies = Ui.Fill(stage, "Bodies");
@@ -205,6 +229,9 @@ namespace NeverseenCoop
             int wave = r.ReadByte(), waves = r.ReadByte();
             float speed = r.ReadByte() / 20f;
             if (bodies == null) return;
+            Color[] colours = Landscape(place.Length > 0 && Game.Save.stagesState.stagesData.Data.ContainsKey(place) ? Game.Save.stagesState.stagesData.Get(place).Environment : Map.EnvironmentId.Plain);
+            sky.color = colours[0];
+            ground.color = colours[1];
             string title = place.Length > 0 && Game.Save.stagesState.stagesData.Data.ContainsKey(place) ? Game.Save.stagesState.stagesData.Get(place).TitleLocalized : "";
             caption.text = title + (waves > 1 ? (title.Length > 0 ? ", " : "") + Txt.T("fala ", "wave ") + Mathf.Min(wave, waves) + "/" + waves : "");
             HashSet<byte> there = new HashSet<byte>();

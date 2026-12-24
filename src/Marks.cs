@@ -277,14 +277,14 @@ namespace NeverseenCoop
 
         public static void Champion(FighterEnemy e, Func<bool> alive)
         {
-            Name("champion", e, Txt.T("HERSZT", "CHAMPION"), alive);
+            Name("champion", e, Txt.T("HERSZT", "CHAMPION"), 2f, alive);
         }
 
-        public static void Boss(FighterEnemy e, Func<bool> alive) { Name("boss", e, Txt.T("BOSS DRUŻYNOWY", "TEAM BOSS"), alive); }
+        public static void Boss(FighterEnemy e, Func<bool> alive) { Name("boss", e, Txt.T("BOSS DRUŻYNOWY", "TEAM BOSS"), 50f, alive); } // Over the crown.
 
-        private static void Name(string key, FighterEnemy e, string text, Func<bool> alive)
+        private static void Name(string key, FighterEnemy e, string text, float higher, Func<bool> alive)
         {
-            Tag tag = Hang(key, 1800f, () => e.State.Dead ? null : Above(e, 2f), alive, 320f, 34f);
+            Tag tag = Hang(key, 1800f, () => e.State.Dead ? null : Above(e, higher), alive, 320f, 34f);
             Ui.Outline(Ui.Write(Ui.Fill(tag.Node, "Text"), text, 28, Ui.Gold, Ui.Look.Loud, TextAnchor.MiddleCenter), 2.5f);
         }
     }

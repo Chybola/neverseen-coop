@@ -936,6 +936,22 @@ namespace NeverseenCoop
                 Ui.Button(HudButton(list, y + 128f), Txt.T("POMIŃ SAMOUCZEK", "SKIP THE TUTORIAL"), "TabMiddleSelected", 24, Do(SkipTutorial));
         }
 
+        /// <summary>In town there is no hero to hang a picture on, so it goes beside the player in the list. False when the list is hidden.</summary>
+        public static bool EmoteBeside(byte who, int which)
+        {
+            Text place;
+            if (!placeTexts.TryGetValue(who, out place) || place == null || !place.gameObject.activeInHierarchy) return false;
+            Transform row = place.transform.parent, old = row.Find("Emote");
+            if (old != null) UnityEngine.Object.DestroyImmediate(old.gameObject);
+            RectTransform picture = Ui.Node(row, "Emote", -50f, 33f, 84f, 84f);
+            picture.pivot = new Vector2(0.5f, 0.5f);
+            Ui.Icon(picture, Emotes.Picture(which));
+            picture.localScale = Vector3.one * 0.6f;
+            picture.DOScale(1f, 0.25f).SetEase(Ease.OutBack).SetUpdate(true);
+            UnityEngine.Object.Destroy(picture.gameObject, 3.5f);
+            return true;
+        }
+
         private static RectTransform HudButton(RectTransform list, float y)
         {
             RectTransform r = Ui.Node(list, "Button", 165f, y + 29f, 330f, 58f);
@@ -956,7 +972,7 @@ namespace NeverseenCoop
             if (text == null) { hint.Hide(); return; }
             hint.Show("hint", text, delegate(RectTransform root)
             {
-                RectTransform box = Ui.Pin(Ui.Node(root, "Hint", 0f, 0f, 700f, 74f), 0.5f, 1f, 0f, -130f);
+                RectTransform box = Ui.Pin(Ui.Node(root, "Hint", 0f, 0f, 700f, 74f), 0.5f, 1f, Battle.On && Battle.Current.Setup.Mode == Mode.Boss ? -150f : 0f, -130f); // Not over the face of a boss.
                 Ui.Plate(box);
                 Text t = Ui.Write(Ui.Fill(box, "Text"), text, 34, Color.white, Ui.Look.Bold, TextAnchor.MiddleCenter);
                 Ui.Outline(t, 2.5f);

@@ -87,7 +87,8 @@ namespace NeverseenCoop
             w.Body.Heading(Txt.T("BOSS DRUŻYNOWY", "TEAM BOSS"), 8f);
             RectTransform row = w.Body.Row(92f, 8f);
             Ui.Picture(row, "Slot", Color.white);
-            Ui.Outline(Ui.Write(Ui.Node(row, "Name", 92f, 0f, 400f, 90f), TeamBoss.NameOf(boss).ToUpper(), 36, Ui.Gold, Ui.Look.Bold, TextAnchor.MiddleCenter), 2.5f);
+            Ui.Outline(Ui.Write(Ui.Node(row, "Name", known.Count > 1 ? 92f : 30f, 0f, 400f, 90f), TeamBoss.NameOf(boss).ToUpper(), 36, Ui.Gold, Ui.Look.Bold,
+                known.Count > 1 ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft), 2.5f);
             Ui.Write(Ui.Node(row, "Level", 590f, 0f, 150f, 90f), Txt.T("poziom ", "level ") + TeamBoss.Level, 28, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleLeft);
             if (known.Count > 1)
             {
@@ -245,10 +246,11 @@ namespace NeverseenCoop
             Text about = w.Body.Text(Txt.T("Zaraz zobaczysz walkę…", "The fight is about to appear…"), 30, Ui.Ink, Ui.Look.Bold, TextAnchor.MiddleCenter, 8f);
             RectTransform stage = Middle(w.Body.Row(Live.Height, 6f), Live.Width);
             stage.sizeDelta = new Vector2(Live.Width, Live.Height);
-            Ui.Picture(stage, null, new Color(0.23f, 0.17f, 0.12f)).raycastTarget = false;
+            Image sky = Ui.Picture(stage, null, new Color(0.23f, 0.17f, 0.12f)); // Until we know the place.
             stage.gameObject.AddComponent<RectMask2D>();
-            Ui.Picture(Ui.Node(stage, "Ground", 0f, Live.Height * 0.56f, Live.Width, Live.Height * 0.44f), null, new Color(0.31f, 0.23f, 0.15f)).raycastTarget = false;
-            Live.Show(stage, about);
+            Image ground = Ui.Picture(Ui.Node(stage, "Ground", 0f, Live.Height * 0.56f, Live.Width, Live.Height * 0.44f), null, new Color(0.31f, 0.23f, 0.15f));
+            sky.raycastTarget = ground.raycastTarget = false;
+            Live.Show(stage, about, sky, ground);
             Ui.Button(Middle(w.Body.Row(76f, 0f), 300f), Txt.T("WRÓĆ", "BACK"), "TabMiddle", 32, Do(delegate { page = Page.Main; }));
             w.Finish();
         }

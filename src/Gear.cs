@@ -20,7 +20,13 @@ namespace NeverseenCoop
 
         private static Dictionary<string, EquipmentPieceState> Pieces { get { return Game.Save.equipmentState.State; } }
 
-        public static string NameOf(string id) { return Loc.Get(EquipmentHelper.GetNameTerm(id)); }
+        public static string NameOf(string id)
+        {
+            string name = Loc.Get(EquipmentHelper.GetNameTerm(id));
+            if (!string.IsNullOrEmpty(name)) return name;
+            SetId set = EquipmentHelper.GetSet(id); // Helmets, armour and shields only have the name of their set.
+            return Loc.Get(EquipmentHelper.GetSetNameTerm(set)) + ": " + Loc.Get(EquipmentHelper.GetPartNameTerm(id.Substring(0, id.Length - set.ToString().Length)));
+        }
 
         public static Sprite Picture(string id)
         {
