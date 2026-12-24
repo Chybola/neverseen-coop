@@ -823,11 +823,11 @@ namespace NeverseenCoop
             }
             bool over = Race.At == Race.Step.Over;
             List<Race.Runner> places = Race.Places();
-            string state = Race.At + "/" + Race.Clock + Race.CanAsk;
+            string state = Race.At + "/" + Race.Clock;
             foreach (Race.Runner r in places) state += "|" + r.Name + r.Best + "/" + r.Now + r.Done;
             race.Show("race runs", state, delegate(RectTransform root)
             {
-                RectTransform box = Ui.Pin(Ui.Node(root, "Race", 0f, 0f, 400f, 78f + places.Count * 44f), 0f, 1f, 24f, Race.CanAsk ? -212f : -150f);
+                RectTransform box = Ui.Pin(Ui.Node(root, "Race", 0f, 0f, 400f, 78f + places.Count * 44f), 0f, 1f, 24f, -150f);
                 Ui.Plate(box);
                 string title = Race.At == Race.Step.Running ? (Race.Clock < 0 ? Txt.T("WYŚCIG", "RACE") : Race.Clock / 60 + ":" + (Race.Clock % 60).ToString("00"))
                     : !over ? Txt.T("CZEKAM NA RESZTĘ", "WAITING FOR THE REST")
@@ -903,8 +903,8 @@ namespace NeverseenCoop
             }
             Ui.Button(HudButton(list, y), Txt.T("MENU CO-OP (", "CO-OP MENU (") + Plugin.MenuKey + ")", "TabMiddle", 24, delegate { IsOpen = true; });
             Ui.Button(HudButton(list, y + 64f), Txt.T("WIADOMOŚĆ (", "MESSAGE (") + Plugin.MessageKey + ")", "TabMiddle", 24, delegate { Saying = !saying; });
-            if (Race.CanAsk) // On the left, because on the right it would lie on a training card.
-                Ui.Button(Ui.Pin(Ui.Node(root, "Race", 0f, 0f, 330f, 58f), 0f, 1f, 24f, -136f), Txt.T("WYŚCIG", "RACE"), "TabMiddleSelected", 24, Do(delegate { IsOpen = true; page = Page.Race; }));
+            if (Race.CanAsk) // Beside the arrow back, because on the right it would lie on a training card.
+                Ui.Button(Ui.Pin(Ui.Node(root, "Race", 0f, 0f, 330f, 58f), 0f, 1f, 136f, -42f), Txt.T("WYŚCIG", "RACE"), "TabMiddleSelected", 24, Do(delegate { IsOpen = true; page = Page.Race; }));
             if (Tutorial.Running)
                 Ui.Button(HudButton(list, y + 128f), Txt.T("POMIŃ SAMOUCZEK", "SKIP THE TUTORIAL"), "TabMiddleSelected", 24, Do(SkipTutorial));
         }
