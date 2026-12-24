@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 2.1.0
+NEVERSEEN CO-OP 3.0.0
 Mod do wspólnej gry w Swords & Souls: Neverseen (Windows, wersja ze Steama)
 
 
@@ -12,8 +12,8 @@ INSTALACJA
 4. Uruchom grę normalnie przez Steam. Pierwszy start trwa trochę dłużej.
 5. Na ekranie tytułowym pojawi się przycisk "GRAJ RAZEM (CO-OP)".
 
-Każdy gracz musi mieć grę i moda. Wersja 2.1 zagra też z 2.0, ale nowości mają
-tylko gracze z 2.1. Z 1.x się nie połączy.
+Każdy gracz musi mieć grę i moda. Wersja 3.0 zagra też z 2.0 i 2.1,
+ale nowości wymagają 3.0. Z 1.x się nie połączy.
 Przy zmianie starszej wersji na nową zamień wszystkie pliki.
 
 
@@ -40,7 +40,8 @@ JAK TO DZIAŁA
   Y dołącza, N odmawia.
 - Im więcej osób w walce, tym silniejsi przeciwnicy.
 - Gracie na oddzielnych zapisach. Zwykłe zapisy zostają nietknięte.
-- F6 otwiera menu co-op. W USTAWIENIACH zmienisz język i siłę wrogów.
+- F6 otwiera menu co-op. W USTAWIENIACH zmienisz język i siłę wrogów, włączysz
+  albo wyłączysz twarze, dymki, cele i dźwięki.
   We wspólnej grze liczy się siła wrogów ustawiona przez hosta.
 
 
@@ -48,7 +49,18 @@ W WALCE
 
 - Gdy kolega padnie, Y go podnosi. Każdy może to zrobić raz na walkę
   i traci na to swoją turę.
-- Po walce widać, kto zadał najwięcej obrażeń i kto pokonał najwięcej wrogów.
+- Kto zaczyna walkę, może wybrać TRUDNĄ albo KOSZMAR, gdy reszta odpowiada na
+  zaproszenie. Wrogowie są silniejsi i zostawiają więcej łupów. Każdy, kto idzie
+  na walkę, musi mieć wersję 3.0.
+- HERSZT jest większy i silniejszy, a zostawia trzy razy więcej.
+- Combo drużyny: bijcie na zmianę. Każdy cios innego bohatera niż ostatnio daje
+  5% więcej obrażeń, najwyżej 30%. Kończy się, gdy wróg kogoś trafi,
+  więc blokujcie i róbcie uniki.
+- PRĘDKOŚĆ po prawej przyspiesza walkę. Gra idzie tak szybko, jak chce
+  najwolniejsza osoba w drużynie.
+- Środkowy przycisk myszy pokazuje wszystkim wybranego wroga.
+- Po walce widać, kto zadał najwięcej obrażeń, kto pokonał najwięcej wrogów
+  i kto miał najwięcej bloków i uników.
 - Zerwało połączenie? Gra przez minutę sama próbuje połączyć się ponownie.
   Jeśli walka nadal trwa, Y wraca do niej. Tak samo po zamknięciu gry,
   gdy dołączysz jeszcze raz.
@@ -58,16 +70,25 @@ RAZEM NA WYSPIE
 
 - F5 otwiera czat. Naciśnij Enter, napisz i wyślij Enterem. Gotowy tekst,
   na przykład "Chodź na walkę!", wybierz myszką albo klawiszem od 1 do 8.
+- Środkowy przycisk myszy pokazuje miejsce w miasteczku albo na mapie.
 - Twarze kolegów pokazują, w którym są budynku i gdzie stoją na mapie.
 - WYŚCIG w obozie treningowym: wszyscy robią ten sam trening przez 60 sekund,
-  wygrywa najdłuższe combo.
+  wygrywa najdłuższe combo. ZAWODY WĘDKARSKIE nad jeziorem: 120 sekund,
+  wygrywa najwięcej ryb.
+- Każdy kolega, który też jest w obozie treningowym, daje 15% więcej
+  doświadczenia z treningu.
+- Cele drużyny: trzy naraz, pod listą graczy. Liczy się to, co robi każdy z Was.
+  Za cel jest złoto do wspólnej kasy i 20% poziomu dla każdego.
 - Kto jest słabszy od najwyższego bohatera w drużynie, dostaje więcej
   doświadczenia: 10% za każdy poziom różnicy, najwyżej 200%.
 - F6 > PREZENT: daj koledze miksturę, koniczynę, kupon albo jedzenie dla zwierzaka.
   Broni i pancerza nie da się przekazać.
 - F6 > POJEDYNEK: walka 1 na 1, bez mikstur. Nie ma stawki, bo złoto jest wspólne.
   Gra liczy wygrane. Kto ucieknie, ten przegrywa.
+- F6 > KARTA: bohater kolegi i jego odznaki, a IDŹ TAM zabiera Cię do niego.
+  Odznaki zapisują się razem z bohaterem.
 - F6 > REKORDY: najlepsze wyniki treningów całej drużyny.
+- F6 > DZIENNIK: komunikaty, które mogły Ci umknąć.
 
 
 NOWE WERSJE
@@ -82,6 +103,16 @@ JĘZYK
 Na polskim Windowsie mod jest po polsku, na każdym innym w języku gry.
 Możesz to zmienić: naciśnij F6 i otwórz USTAWIENIA. Niemiecki, francuski,
 hiszpański, rosyjski i chiński to tłumaczenia maszynowe.
+
+
+POWRÓT DO STARSZEGO ZAPISU
+
+Pierwsza gra co-op danego dnia kopiuje każdego bohatera. Kopie z 5 ostatnich
+dni są w folderze
+%USERPROFILE%\AppData\LocalLow\SoulGame\Swords _ Souls Neverseen\coop\backups
+Żeby wrócić do jednej z nich, zamknij grę i skopiuj na przykład
+slot0-2026-12-24 na miejsce pliku slot0 w folderze coop. slot0 to pierwsze
+miejsce zapisu.
 
 
 ODINSTALOWANIE

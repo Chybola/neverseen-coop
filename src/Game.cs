@@ -102,7 +102,7 @@ namespace NeverseenCoop
     /// <summary>Co-op heroes live in their own save slots, so the single-player slots are never read or written in co-op.</summary>
     public static class SaveProfile
     {
-        private const int Slots = 4;
+        private const int Slots = 4, Days = 5;
         private static string solo;
 
         public static bool Coop { get; private set; }
@@ -125,6 +125,7 @@ namespace NeverseenCoop
             {
                 if (!File.Exists(SaveSystem.path + i)) SaveSystem.CleanSlot(i);
                 else if (!Readable(i)) Repair(i);
+                else KeepForDays(i);
             }
             SaveSystem.SetCurrentSlot(0);
         }
@@ -150,6 +151,24 @@ namespace NeverseenCoop
             if (new FileInfo(SaveSystem.path + slot).Length == 0) return false;
             try { return !SaveSystem.SlotExists(slot) || SaveSystem.getJsonData(slot).Keys.Contains("heroName"); }
             catch (Exception) { return false; }
+        }
+
+        /// <summary>The first co-op game of a day puts a copy of every hero aside, for the last five days on which there was one.</summary>
+        private static void KeepForDays(int slot)
+        {
+            try
+            {
+                if (!SaveSystem.SlotExists(slot)) return;
+                string folder = Path.Combine(CoopFolder, "backups"), name = "slot" + slot + "-";
+                Directory.CreateDirectory(folder);
+                string today = Path.Combine(folder, name + DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+                if (File.Exists(today)) return;
+                File.Copy(SaveSystem.path + slot, today);
+                string[] all = Directory.GetFiles(folder, name + "????-??-??");
+                Array.Sort(all, StringComparer.Ordinal);
+                for (int i = 0; i < all.Length - Days; i++) File.Delete(all[i]);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("No daily copy of slot " + slot + ": " + e.Message); }
         }
 
         /// <summary>A damaged slot would break the whole title screen. It is put aside and the version before it comes back.</summary>

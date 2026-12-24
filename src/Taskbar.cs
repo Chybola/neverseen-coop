@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
@@ -16,16 +15,28 @@ namespace NeverseenCoop
         [DllImport("user32.dll")]
         private static extern bool FlashWindowEx(ref Info info);
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetActiveWindow();
+
+        private static IntPtr window;
         private static bool broken;
+
+        /// <summary>The Mono of this game does not know its own window, so it is remembered as soon as the player is in it.</summary>
+        public static void Update()
+        {
+            if (broken || window != IntPtr.Zero || !Application.isFocused || Application.platform != RuntimePlatform.WindowsPlayer) return;
+            try { window = GetActiveWindow(); }
+            catch (Exception e) { broken = true; Plugin.Log.LogWarning("No blinking: " + e.Message); }
+        }
 
         public static void Blink()
         {
-            if (broken || Application.isFocused || !Plugin.Flash || Application.platform != RuntimePlatform.WindowsPlayer) return;
+            if (broken || window == IntPtr.Zero || Application.isFocused || !Plugin.Flash) return;
             try
             {
-                Info info = new Info { Window = Process.GetCurrentProcess().MainWindowHandle, Flags = ButtonUntilSeen, Count = 5 };
+                Info info = new Info { Window = window, Flags = ButtonUntilSeen, Count = 5 };
                 info.Size = (uint)Marshal.SizeOf(info);
-                if (info.Window != IntPtr.Zero) FlashWindowEx(ref info);
+                FlashWindowEx(ref info);
             }
             catch (Exception e)
             {

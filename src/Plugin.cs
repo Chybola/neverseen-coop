@@ -146,6 +146,7 @@ namespace NeverseenCoop
             Guard(Goals.Update);
             Guard(Battle.Update);
             Guard(Marks.Update);
+            Guard(Taskbar.Update);
             Guard(Overlay.Update);
         }
 

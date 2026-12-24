@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 2.1.0
+NEVERSEEN CO-OP 3.0.0
 Co-op mod for Swords & Souls: Neverseen (Windows, Steam version)
 
 
@@ -13,9 +13,9 @@ INSTALLATION
 4. Start the game through Steam as usual. The first start takes a bit longer.
 5. The title screen now has a "PLAY TOGETHER (CO-OP)" button.
 
-Every player needs the game and the mod. Version 2.1 also plays together with
-2.0, but only players with 2.1 have the new features. It does not play together
-with 1.x. When you update, replace all files.
+Every player needs the game and the mod. Version 3.0 also plays together with
+2.0 and 2.1, but the new features need 3.0. It does not play together with 1.x.
+When you update, replace all files.
 
 
 PLAYING THROUGH STEAM
@@ -40,8 +40,9 @@ HOW IT WORKS
 - When someone picks a fight on the map, the others get an invitation:
   Y joins, N declines.
 - The more players in a fight, the stronger the enemies.
-- F6 opens the co-op menu. SETTINGS there has the language and the enemy
-  strength. In co-op the host's enemy strength counts for everyone.
+- F6 opens the co-op menu. SETTINGS there has the language, the enemy strength
+  and switches for faces, bubbles, goals and sounds. In co-op the host's enemy
+  strength counts for everyone.
 - Co-op uses separate saves. Your normal saves stay untouched.
 
 
@@ -49,8 +50,18 @@ IN A FIGHT
 
 - When a friend has fallen, Y helps them up. Everyone can do that once per
   fight, and it takes their turn.
-- After a fight you see who dealt the most damage and who defeated the most
-  enemies.
+- Whoever starts the fight can pick HARD or NIGHTMARE while the others are
+  answering. Enemies get stronger and leave more loot. Everybody who comes
+  along needs version 3.0.
+- A CHAMPION is bigger and stronger, and leaves three times as much.
+- Team combo: hit in turns. Every hit by a different hero than the last one
+  adds 5% damage, up to 30%. It ends when an enemy hits one of you, so block
+  and dodge.
+- SPEED on the right makes the fight faster. It runs as fast as the slowest
+  wish in the party.
+- The middle mouse button points at an enemy, for everybody to see.
+- After a fight you see who dealt the most damage, who defeated the most
+  enemies, and who blocked and dodged the most hits.
 - Lost the connection? The game tries to connect again for a minute.
   If the fight is still going on, Y takes you back into it. The same works
   after the game closed, once you have joined again.
@@ -60,17 +71,25 @@ TOGETHER ON THE ISLAND
 
 - F5 opens the chat. Press Enter, write, and Enter sends it. For a ready
   message such as "Come and fight!" click it or press a key from 1 to 8.
+- The middle mouse button points at a place in town or on the map.
 - Faces of your friends show which building they are in, and where they are
   on the map.
 - RACE in the training camp: everybody does the same training for 60 seconds,
-  and the longest combo wins.
+  and the longest combo wins. FISHING CONTEST at a lake: 120 seconds, and the
+  most fish win.
+- Every friend who is in the training camp too brings 15% more experience.
+- Team goals: three at a time, below the list of players. Whatever any of you
+  does counts. Each brings gold for all and 20% of a level for everybody.
 - Whoever is behind the strongest hero of the party gets more experience:
   10% for every level, up to 200%.
 - F6 > GIFT: give a friend a potion, clover, coupon or pet food.
   Weapons and armour cannot be handed over.
 - F6 > DUEL: one against one, without potions. Nothing is at stake, because
   the gold is shared. The game counts the wins. Whoever runs away loses.
+- F6 > CARD: the hero of a friend, with their badges, and GO THERE takes you to
+  them. Badges are saved with your hero.
 - F6 > RECORDS: the best training results of the whole party.
+- F6 > JOURNAL: the notes you may have missed.
 
 
 NEW VERSIONS
@@ -85,6 +104,15 @@ LANGUAGE
 The mod follows the language of the game, and speaks Polish on a Polish
 Windows. To choose it yourself, press F6 and open SETTINGS. German, French,
 Spanish, Russian and Chinese are machine translations.
+
+
+GETTING AN OLDER SAVE BACK
+
+The first co-op game of a day copies every co-op hero. The copies of the last
+5 days are in
+%USERPROFILE%\AppData\LocalLow\SoulGame\Swords _ Souls Neverseen\coop\backups
+To get one back, close the game and copy for example slot0-2026-12-24 over the
+file slot0 in the folder coop. slot0 is the first save slot.
 
 
 UNINSTALLING

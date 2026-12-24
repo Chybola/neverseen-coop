@@ -31,7 +31,7 @@ namespace NeverseenCoop
         private static float nextTry;
         private static int counter;
         private static string location;
-        private static int danger;
+        private static int danger, toldDanger;
 
         /// <summary>How dangerous our next fight will be. The choice stays until the session ends.</summary>
         public static int Danger { get { return CanChooseDanger ? danger : 0; } }
@@ -54,12 +54,14 @@ namespace NeverseenCoop
         public static void ChooseDanger(int level)
         {
             danger = Mathf.Clamp(level, 0, NeverseenCoop.Danger.Count - 1);
-            if (Gathering) TellDanger();
         }
 
+        /// <summary>Also when it changes by itself, because the only one with an older version stays away.</summary>
         private static void TellDanger()
         {
             int level = Danger;
+            if (level == toldDanger) return;
+            toldDanger = level;
             Session.Send(Msg.Level, Session.All, w => { w.Write(Id); w.Write((byte)level); });
         }
 
@@ -148,7 +150,8 @@ namespace NeverseenCoop
                 {
                     w.Write(Id); w.Write(Title); w.Write(location); w.Write(level); w.Write((byte)(Challenging ? Kind.Duel : Kind.Stage));
                 });
-            if (Danger > 0) TellDanger();
+            toldDanger = 0;
+            TellDanger();
             Decline(); // After our own invitation, so that the other side still counts as gathering when it arrives.
         }
 
@@ -253,6 +256,7 @@ namespace NeverseenCoop
                 if (!Game.InWorld) { Cancel(); return; }
                 bool waiting = false;
                 foreach (Answer a in Answers.Values) if (a == Answer.Waiting) waiting = true;
+                TellDanger();
                 if (!waiting) StartFight();
             }
             if (Invited != null && !Accepted && Plugin.AutoAccept && Invited.Kind == Kind.Stage && Time.realtimeSinceStartup >= nextTry && Game.CanJoinFight)

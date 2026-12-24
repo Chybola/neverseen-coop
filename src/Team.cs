@@ -268,6 +268,7 @@ namespace NeverseenCoop
             if (state.Have >= Need(goal))
             {
                 state.GoneAt = Time.realtimeSinceStartup + ShowDone;
+                last = goal;
                 Session.Send(Msg.Goals, Session.All, w => { w.Write((byte)Word.Done); w.Write((byte)goal); });
                 Reward(goal);
             }
@@ -298,13 +299,13 @@ namespace NeverseenCoop
                 List<Goal> free = new List<Goal>();
                 for (int i = 1; i < needed.Length; i++) if (!Now.Exists(s => s.Goal == (Goal)i) && Possible((Goal)i) && (Goal)i != last) free.Add((Goal)i);
                 if (free.Count == 0) break;
-                last = free[UnityEngine.Random.Range(0, free.Count)];
-                Now.Add(new State { Goal = last });
+                Now.Add(new State { Goal = free[UnityEngine.Random.Range(0, free.Count)] });
                 changed = true;
             }
             if (changed) Changed();
         }
 
+        /// <summary>Just reached, so it does not come back at once.</summary>
         private static Goal last;
 
         private static bool Possible(Goal goal)
