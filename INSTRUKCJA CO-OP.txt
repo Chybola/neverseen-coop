@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 3.1.0
+NEVERSEEN CO-OP 4.0.0
 Mod do wspólnej gry w Swords & Souls: Neverseen (Windows, wersja ze Steama)
 
 
@@ -12,8 +12,8 @@ INSTALACJA
 4. Uruchom grę normalnie przez Steam. Pierwszy start trwa trochę dłużej.
 5. Na ekranie tytułowym pojawi się przycisk "GRAJ RAZEM (CO-OP)".
 
-Każdy gracz musi mieć grę i moda. Wersja 3.1 zagra też z 2.0, 2.1
-i 3.0. Trudność, cele i reszta nowości z 3.0 wymagają u każdego co najmniej 3.0.
+Każdy gracz musi mieć grę i moda. Wersja 4.0 zagra też z 2.0, 2.1 i 3.0,
+ale nowości działają tylko między graczami, którzy mają 4.0.
 Z 1.x się nie połączy.
 Przy zmianie starszej wersji na nową zamień wszystkie pliki.
 
@@ -46,27 +46,35 @@ JAK TO DZIAŁA
   We wspólnej grze liczy się siła wrogów ustawiona przez hosta.
 
 
-POSTAĆ Z GRY SOLO
+PRZENOSZENIE POSTACI MIĘDZY SOLO I CO-OPEM
 
 1. Załóż grę co-op albo do niej dołącz.
-2. Na ekranie startowym kliknij WEŹ POSTAĆ Z GRY SOLO, pod miejscami zapisu.
-3. SAMA POSTAĆ: poziom, statystyki, umiejętności, przedmioty i zwierzaki,
+2. Na ekranie startowym kliknij PRZENIEŚ POSTAĆ: SOLO / CO-OP, pod miejscami
+   zapisu.
+3. Wybierz Z SOLO DO CO-OPA albo Z CO-OPA DO SOLO, a potem postać.
+   SAMA POSTAĆ: poziom, statystyki, umiejętności, przedmioty i zwierzaki,
    na nowej wyspie.
-   Z WYSPĄ (tylko host): także złoto, dom, obóz, miasteczko i mapa.
-   Gość bierze samą postać, bo wyspa i złoto są hosta.
-4. Postać pojawi się w pierwszym wolnym miejscu co-op. Kliknij ją, żeby zacząć.
-Do co-opa trafia kopia. Gra solo zostaje bez zmian, a to, co zrobisz w co-opie,
-nie wraca do niej. Gdy wszystkie cztery miejsca są zajęte, usuń najpierw jedną
-postać.
+   Z WYSPĄ: także złoto, dom, obóz, miasteczko i mapa. Gość bierze do co-opa
+   samą postać, bo wyspa i złoto są hosta.
+4. Postać pojawi się w pierwszym wolnym miejscu po drugiej stronie.
+Przenosi się kopia, więc postać zostaje też tam, gdzie była. Żadna inna postać
+nie zostaje zastąpiona: gdy wszystkie cztery miejsca są zajęte, usuń najpierw
+jedną postać.
 
 
 W WALCE
 
 - Gdy kolega padnie, Y go podnosi. Każdy może to zrobić raz na walkę
   i traci na to swoją turę.
+- SUPERCIOS po prawej ładuje się, gdy bijecie na zmianę. Gdy jest pełny, każdy
+  może nacisnąć Y albo go kliknąć i wszyscy bohaterowie biją wszystkich wrogów
+  naraz.
 - Kto zaczyna walkę, może wybrać TRUDNĄ albo KOSZMAR, gdy reszta odpowiada na
   zaproszenie. Wrogowie są silniejsi i zostawiają więcej łupów. Każdy, kto idzie
   na walkę, musi mieć wersję 3.0.
+- UTRUDNIENIA w tym samym oknie dają więcej łupów: BEZ MIKSTUR 30%,
+  BEZ PODNOSZENIA 20%, SZYBCY WROGOWIE 50% (co drugą rundę atakują dwa razy),
+  LECZĄCY SIĘ WROGOWIE 30%. Możesz włączyć kilka naraz.
 - HERSZT jest większy i silniejszy, a zostawia trzy razy więcej.
 - Combo drużyny: bijcie na zmianę. Każdy cios innego bohatera niż ostatnio daje
   5% więcej obrażeń, najwyżej 30%. Kończy się, gdy wróg kogoś trafi,
@@ -81,10 +89,25 @@ W WALCE
   gdy dołączysz jeszcze raz.
 
 
+ARENA (F6 > ARENA)
+
+- BOSS DRUŻYNOWY: jeden wróg z ogromnym życiem dla całej drużyny. Co trzecią
+  rundę bije wszystkich naraz, a poniżej połowy życia atakuje dwa razy.
+  Nagroda to dużo złota i 30% poziomu dla każdego. Bossów jest trzech, drugi
+  i trzeci pojawiają się, gdy pokonacie ich w fabule.
+- 2 NA 2: dla czterech graczy. Partnera wybierasz sam.
+- TURNIEJ: dla 3 albo 4 graczy, każdy walczy z każdym. Gra sama zaczyna
+  pojedynki, gdy obie osoby są wolne. Zwycięzca dostaje pół poziomu, reszta
+  trochę doświadczenia, a do wspólnej kasy trafia złoto.
+- OGLĄDAJ w menu F6: gdy kolega walczy bez Ciebie, możesz patrzeć na jego walkę
+  na żywo.
+
+
 RAZEM NA WYSPIE
 
 - F5 otwiera czat. Naciśnij Enter, napisz i wyślij Enterem. Gotowy tekst,
   na przykład "Chodź na walkę!", wybierz myszką albo klawiszem od 1 do 8.
+  Sześć obrazków obok to emotki, które pojawiają się nad Twoim bohaterem.
 - Środkowy przycisk myszy pokazuje miejsce w miasteczku albo na mapie.
 - Twarze kolegów pokazują, w którym są budynku i gdzie stoją na mapie.
 - WYŚCIG w obozie treningowym: wszyscy robią ten sam trening przez 60 sekund,
@@ -94,15 +117,23 @@ RAZEM NA WYSPIE
   doświadczenia z treningu.
 - Cele drużyny: trzy naraz, pod listą graczy. Liczy się to, co robi każdy z Was.
   Za cel jest złoto do wspólnej kasy i 20% poziomu dla każdego.
+- W F6 > CELE jest też wyzwanie dnia, takie samo dla wszystkich. Nagroda to
+  złoto i pół poziomu.
+- O dużych wydatkach decyduje drużyna: gdy coś kosztuje co najmniej połowę
+  wspólnego złota, gra pyta kolegów. Brak odpowiedzi przez 20 sekund to zgoda.
+  Host może to wyłączyć w USTAWIENIACH.
 - Kto jest słabszy od najwyższego bohatera w drużynie, dostaje więcej
   doświadczenia: 10% za każdy poziom różnicy, najwyżej 200%.
-- F6 > PREZENT: daj koledze miksturę, koniczynę, kupon albo jedzenie dla zwierzaka.
-  Broni i pancerza nie da się przekazać.
+- F6 > PREZENT: daj koledze miksturę, koniczynę, kupon, jedzenie dla zwierzaka
+  albo ekwipunek, którego nie nosisz. Jeśli kolega już ma taki przedmiot,
+  wróci on do Ciebie.
 - F6 > POJEDYNEK: walka 1 na 1, bez mikstur. Nie ma stawki, bo złoto jest wspólne.
   Gra liczy wygrane. Kto ucieknie, ten przegrywa.
 - F6 > KARTA: bohater kolegi i jego odznaki, a IDŹ TAM zabiera Cię do niego.
-  Odznaki zapisują się razem z bohaterem.
-- F6 > REKORDY: najlepsze wyniki treningów całej drużyny.
+  Odznaki zapisują się razem z bohaterem. Srebrna odznaka daje też tytuł, który
+  możesz pokazać przy imieniu. Wybierzesz go na swojej karcie.
+- F6 > REKORDY: najlepsze wyniki treningów całej drużyny i to, jak daleko
+  doszliście w walkach bez końca w 2, 3 i 4 osoby.
 - F6 > DZIENNIK: komunikaty, które mogły Ci umknąć.
 
 

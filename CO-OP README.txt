@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 3.1.0
+NEVERSEEN CO-OP 4.0.0
 Co-op mod for Swords & Souls: Neverseen (Windows, Steam version)
 
 
@@ -13,9 +13,9 @@ INSTALLATION
 4. Start the game through Steam as usual. The first start takes a bit longer.
 5. The title screen now has a "PLAY TOGETHER (CO-OP)" button.
 
-Every player needs the game and the mod. Version 3.1 also plays together with
-2.0, 2.1 and 3.0. The features of 3.0, such as difficulty and team goals, need
-at least 3.0 for everyone. It does not play together with 1.x.
+Every player needs the game and the mod. Version 4.0 also plays together with
+2.0, 2.1 and 3.0, but the new features need 4.0 on both sides. It does not play
+together with 1.x.
 When you update, replace all files.
 
 
@@ -47,25 +47,31 @@ HOW IT WORKS
 - Co-op uses separate saves. Your normal saves stay untouched.
 
 
-BRINGING A HERO FROM YOUR SOLO GAME
+MOVING A HERO BETWEEN SOLO AND CO-OP
 
 1. Host or join a co-op game.
-2. On the title screen, click BRING A HERO FROM SOLO below the save slots.
-3. HERO ONLY: level, stats, skills, items and pets, on a new island.
-   WITH ISLAND (only for the host): also your gold, home, camp, town and map.
-   Guests bring the hero only, because the island and the gold are the host's.
-4. The hero appears in the first free co-op slot. Click it to start.
-Co-op gets a copy. Your solo game stays as it is, and what you do in co-op does
-not go back to it. When all four co-op slots are taken, delete a hero first.
+2. On the title screen, click MOVE A HERO: SOLO / CO-OP below the save slots.
+3. Pick FROM SOLO TO CO-OP or FROM CO-OP TO SOLO, and then the hero.
+   HERO ONLY: level, stats, skills, items and pets, on a new island.
+   WITH ISLAND: also the gold, home, camp, town and map. Guests can bring only
+   the hero to co-op, because the island and the gold are the host's.
+4. The hero appears in the first free slot on the other side.
+A copy is made, so the hero also stays where they were. No other hero is ever
+replaced: when all four slots are taken, delete one first.
 
 
 IN A FIGHT
 
 - When a friend has fallen, Y helps them up. Everyone can do that once per
   fight, and it takes their turn.
+- TEAM STRIKE on the right fills up while you hit in turns. When it is full,
+  anybody can press Y or click it, and all heroes hit all enemies at once.
 - Whoever starts the fight can pick HARD or NIGHTMARE while the others are
   answering. Enemies get stronger and leave more loot. Everybody who comes
   along needs version 3.0.
+- TWISTS in the same window make a fight harder in their own way and bring more
+  loot: NO POTIONS 30%, NO HELPING UP 20%, FAST ENEMIES 50% (they attack twice
+  in every second round), HEALING ENEMIES 30%. Pick as many as you like.
 - A CHAMPION is bigger and stronger, and leaves three times as much.
 - Team combo: hit in turns. Every hit by a different hero than the last one
   adds 5% damage, up to 30%. It ends when an enemy hits one of you, so block
@@ -80,10 +86,27 @@ IN A FIGHT
   after the game closed, once you have joined again.
 
 
+THE ARENA (F6 > ARENA)
+
+- TEAM BOSS: one enemy with lots of health for the whole party. Every third
+  round begins with a blow that hits everybody, and below half of its health
+  the boss attacks twice. It brings lots of gold and 30% of a level for each of
+  you. There are three of them: you meet the second and the third once you have
+  beaten them in the story.
+- 2 AGAINST 2: with four players. You pick your partner.
+- TOURNAMENT: for 3 or 4 players, everybody fights a duel against everybody
+  else. The game starts the duels by itself when both players are free. The
+  winner gets half a level, the others a bit of experience, and gold goes into
+  the shared purse.
+- WATCH in the F6 menu: while a friend is in a fight without you, you can look
+  at that fight live.
+
+
 TOGETHER ON THE ISLAND
 
 - F5 opens the chat. Press Enter, write, and Enter sends it. For a ready
-  message such as "Come and fight!" click it or press a key from 1 to 8.
+  message such as "Come and fight!" click it or press a key from 1 to 8. The six
+  pictures there are emotes, which appear above your hero.
 - The middle mouse button points at a place in town or on the map.
 - Faces of your friends show which building they are in, and where they are
   on the map.
@@ -93,15 +116,23 @@ TOGETHER ON THE ISLAND
 - Every friend who is in the training camp too brings 15% more experience.
 - Team goals: three at a time, below the list of players. Whatever any of you
   does counts. Each brings gold for all and 20% of a level for everybody.
+- F6 > GOALS also has the challenge of the day. It is the same for everybody and
+  brings gold and half a level.
+- Big purchases need a vote: when something costs at least half of the shared
+  gold, your friends are asked. No answer within 20 seconds means yes. The host
+  can switch this off in SETTINGS.
 - Whoever is behind the strongest hero of the party gets more experience:
   10% for every level, up to 200%.
-- F6 > GIFT: give a friend a potion, clover, coupon or pet food.
-  Weapons and armour cannot be handed over.
+- F6 > GIFT: give a friend a potion, clover, coupon or pet food, or a piece of
+  equipment that you do not wear. If your friend already has that piece, it
+  comes back to you.
 - F6 > DUEL: one against one, without potions. Nothing is at stake, because
   the gold is shared. The game counts the wins. Whoever runs away loses.
 - F6 > CARD: the hero of a friend, with their badges, and GO THERE takes you to
-  them. Badges are saved with your hero.
-- F6 > RECORDS: the best training results of the whole party.
+  them. Badges are saved with your hero. A silver badge also brings a title,
+  which you can show beside your name. Pick it on your own card.
+- F6 > RECORDS: the best training results of the whole party, and how far you
+  came in the endless fights with 2, 3 and 4 players.
 - F6 > JOURNAL: the notes you may have missed.
 
 
