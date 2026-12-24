@@ -13,6 +13,8 @@ Everyone makes their own hero. Gold, home, camp, town and map progress are share
 | | |
 |---|---|
 | ![Two heroes in one fight](docs/fight.png) | ![The shared island](docs/town.png) |
+| ![Picking the difficulty of a fight](docs/difficulty.png) | ![The card of a hero with badges](docs/card.png) |
+| ![Pointing at a place on the map](docs/map.png) | ![A fishing contest](docs/contest.png) |
 | ![A duel between two players](docs/duel.png) | ![Helping a fallen friend up](docs/help-up.png) |
 | ![Who did what in a fight](docs/result.png) | ![The party window](docs/party.png) |
 
