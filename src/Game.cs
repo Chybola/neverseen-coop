@@ -54,7 +54,7 @@ namespace NeverseenCoop
         /// <summary>Worth asking to join a fight: on the island and not in the middle of another one.</summary>
         public static bool CanBeInvited
         {
-            get { return InWorld && (Scene != ScenesId.Combat || (Battle.Current != null && Battle.Current.Over)); }
+            get { return InWorld && !Race.Busy && (Scene != ScenesId.Combat || (Battle.Current != null && Battle.Current.Over)); }
         }
 
         public static bool NothingOpen
@@ -188,21 +188,41 @@ namespace NeverseenCoop
     {
         public static string Mode = "auto";
 
-        public static bool Polish
+        /// <summary>
+        /// The language of the mod's own texts: pl, en, de, fr, es, ru or zh. By itself the mod follows the game, but the game has no Polish,
+        /// so with a Polish Windows it speaks Polish.
+        /// </summary>
+        public static string Code
         {
             get
             {
-                if (Mode == "pl") return true;
-                if (Mode == "en") return false;
-                return Application.systemLanguage == SystemLanguage.Polish;
+                if (Array.IndexOf(Codes, Mode) >= 0) return Mode;
+                if (Application.systemLanguage == SystemLanguage.Polish) return "pl";
+                switch (UserSettings.Language)
+                {
+                    case "German": return "de";
+                    case "French": return "fr";
+                    case "Spanish": return "es";
+                    case "Russian": return "ru";
+                    case "Chinese": return "zh";
+                    default: return "en";
+                }
             }
         }
 
-        public static string T(string pl, string en) { return Polish ? pl : en; }
+        public static readonly string[] Codes = { "pl", "en", "de", "fr", "es", "ru", "zh" };
+        public static readonly string[] Names = { "POLSKI", "ENGLISH", "DEUTSCH", "FRANÇAIS", "ESPAÑOL", "РУССКИЙ", "中文" };
+
+        public static string T(string pl, string en)
+        {
+            string code = Code;
+            return code == "pl" ? pl : code == "en" ? en : Translations.Find(code, en);
+        }
 
         public static string Place(PlayerInfo p)
         {
             if (p.InTutorial) return T("samouczek", "tutorial");
+            if (p.Training >= 0) return Records.TrainingName(p.Training) + ": " + p.Combo;
             switch (p.Scene)
             {
                 case ScenesId.Town: return T("miasteczko", "town");

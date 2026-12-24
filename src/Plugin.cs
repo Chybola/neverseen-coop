@@ -58,7 +58,7 @@ namespace NeverseenCoop
         }
         public static float NormalHealth { get { return (float)enemyHealth.DefaultValue / 100f; } }
         public static float NormalPower { get { return (float)enemyPower.DefaultValue / 100f; } }
-        /// <summary>"auto", "pl" or "en".</summary>
+        /// <summary>"auto" or one of Txt.Codes.</summary>
         public static string Language { get { return Txt.Mode; } set { language.Value = Txt.Mode = value; } }
         public static KeyCode MenuKey { get { return menuKey.Value; } }
         public static KeyCode MessageKey { get { return messageKey.Value; } }
@@ -73,20 +73,22 @@ namespace NeverseenCoop
         {
             Log = Logger;
             instance = this;
+            Reports.Start();
             port = Config.Bind("Siec", "Port", 26950, "Port TCP dla gry po LAN / IP. | TCP port for LAN / direct games.");
             lastAddress = Config.Bind("Siec", "OstatniAdres", "", "Ostatnio wpisany adres hosta. | Last host address.");
             enemyHealth = Config.Bind("Trudnosc", "ZycieWrogowNaGracza", 100f,
                 "O ile procent wiecej zycia maja wrogowie za kazdego dodatkowego gracza w walce. | Extra enemy health in percent per additional player.");
-            enemyPower = Config.Bind("Trudnosc", "SilaWrogowNaGracza", 20f,
+            enemyPower = Config.Bind("Trudnosc", "SilaWrogowNaGracza", 75f,
                 "O ile procent mocniej bija wrogowie za kazdego dodatkowego gracza w walce. | Extra enemy damage in percent per additional player.");
             menuKey = Config.Bind("Interfejs", "MenuKey", KeyCode.F6, "Klawisz otwierajacy menu co-op. | Key that opens the co-op menu.");
             messageKey = Config.Bind("Interfejs", "MessageKey", KeyCode.F5, "Klawisz szybkich wiadomosci. | Key for the quick messages.");
             lookForUpdates = Config.Bind("Interfejs", "LookForUpdates", true,
                 "Przy starcie pyta GitHub o najnowszy numer wersji moda. | Asks GitHub at the start for the newest version number of the mod.");
-            language = Config.Bind("Interfejs", "Jezyk", "auto", "auto, pl albo en. | auto, pl or en.");
+            language = Config.Bind("Interfejs", "Jezyk", "auto", "auto, pl, en, de, fr, es, ru albo zh. | auto, pl, en, de, fr, es, ru or zh.");
             Txt.Mode = language.Value.Trim().ToLower();
-            if (Txt.Mode != "pl" && Txt.Mode != "en") Txt.Mode = "auto";
+            if (Array.IndexOf(Txt.Codes, Txt.Mode) < 0) Txt.Mode = "auto";
             TakeOldMenuKey();
+            TakeOldStrength();
             new Harmony("neverseen.coop").PatchAll(Assembly.GetExecutingAssembly());
             Log.LogInfo("Neverseen Co-op " + Version + " ready");
         }
@@ -107,6 +109,15 @@ namespace NeverseenCoop
             Config.Save();
         }
 
+        /// <summary>Until version 2.0 more friends made a fight easier. Whoever never touched the old numbers gets the new ones.</summary>
+        private void TakeOldStrength()
+        {
+            ConfigEntry<bool> done = Config.Bind("Trudnosc", "NewStrength", false, "Wewnetrzne, nie zmieniaj. | Internal, do not change.");
+            if (done.Value) return;
+            done.Value = true;
+            if (enemyHealth.Value == 100f && enemyPower.Value == 20f) enemyPower.Value = (float)enemyPower.DefaultValue;
+        }
+
         private void Update()
         {
             Guard(Invites.Update);
@@ -114,6 +125,8 @@ namespace NeverseenCoop
             Guard(Session.Update);
             Guard(WorldSync.Update);
             Guard(Lobby.Update);
+            Guard(Race.Update);
+            Guard(Whereabouts.Update);
             Guard(Battle.Update);
             Guard(Overlay.Update);
         }

@@ -18,7 +18,7 @@ namespace NeverseenCoop
         private class Note { public string Text; public bool Error, Shown; public float Until; }
 
         /// <summary>What the menu shows.</summary>
-        private enum Page { Main, Settings, Gifts, Records }
+        private enum Page { Main, Settings, Gifts, Records, Race }
 
         private const int FriendsOnPage = 5;
 
@@ -28,7 +28,11 @@ namespace NeverseenCoop
         private static byte giftFor;
         private static int recordKind, sayingClosed = -1;
         private static string address;
-        private static InputField addressField;
+        private static InputField addressField, chatField;
+        private static string typed = "";
+        private static int lastTyping = -1;
+        /// <summary>Where the list on the right says what everybody is doing. A running combo changes too often to draw the list again.</summary>
+        private static readonly Dictionary<byte, Text> placeTexts = new Dictionary<byte, Text>();
         private static int friendsPage;
         private static List<KeyValuePair<CSteamID, string>> friends = new List<KeyValuePair<CSteamID, string>>();
         private static readonly HashSet<ulong> invited = new HashSet<ulong>();
@@ -46,6 +50,8 @@ namespace NeverseenCoop
         private static readonly UiView retry = new UiView(() => Ui.Hud);
         private static readonly UiView result = new UiView(() => Ui.Hud);
         private static readonly UiView phrases = new UiView(() => Ui.Hud);
+        private static readonly UiView history = new UiView(() => Ui.Hud);
+        private static readonly UiView race = new UiView(() => Ui.Hud);
         private static readonly UiView messages = new UiView(() => Ui.Notes);
 
         public static bool IsOpen { get { return open; } set { open = value; page = Page.Main; Refresh(); } }
@@ -56,7 +62,8 @@ namespace NeverseenCoop
             get { return saying; }
             set
             {
-                if (saying && !value) sayingClosed = Time.frameCount;
+                if (saying && !value) sayingClosed = lastTyping = Time.frameCount;
+                if (!value) typed = "";
                 saying = value;
                 Refresh();
             }
@@ -65,16 +72,29 @@ namespace NeverseenCoop
         /// <summary>Also true for the rest of the frame in which a number key closed the list.</summary>
         public static bool TakesNumberKeys { get { return saying || sayingClosed == Time.frameCount; } }
 
+        /// <summary>A message is being typed, so no key may mean anything else. Also true for the frame after, in which Enter or Escape ended it.</summary>
+        public static bool TakesAllKeys
+        {
+            get
+            {
+                if (chatField != null && chatField.isFocused) lastTyping = Time.frameCount;
+                return lastTyping >= 0 && Time.frameCount - lastTyping <= 1;
+            }
+        }
+
         private static bool OnTitle { get { return Game.Scene == ScenesId.MainTitle && !ScenesManager.Transitioning; } }
 
         // ---------------------------------------------------------------- events
 
-        public static void Toast(string text, bool error)
+        public static void Toast(string text, bool error) { Toast(text, error, error ? 8f : 4f); }
+
+        /// <summary>What players write to each other is private and stays out of the log.</summary>
+        public static void Toast(string text, bool error, float seconds, bool isPrivate = false)
         {
             Note same = notes.Find(n => n.Text == text);
-            if (same != null) { same.Until = Time.realtimeSinceStartup + (error ? 8f : 4f); return; }
-            Plugin.Log.LogInfo("[" + text + "]");
-            notes.Add(new Note { Text = text, Error = error, Until = Time.realtimeSinceStartup + (error ? 8f : 4f) });
+            if (same != null) { same.Until = Time.realtimeSinceStartup + seconds; return; }
+            if (!isPrivate) Plugin.Log.LogInfo("[" + text + "]");
+            notes.Add(new Note { Text = text, Error = error, Until = Time.realtimeSinceStartup + seconds });
             if (notes.Count > 4) notes.RemoveAt(0);
             Refresh();
         }
@@ -194,7 +214,9 @@ namespace NeverseenCoop
             ShowHelp();
             ShowRetry();
             ShowResult();
+            ShowRace();
             ShowPhrases();
+            Whereabouts.Show(window.Visible || saying || Game.Resolve<EscapeMenu>().Menu.Visible);
             ShowNotes();
         }
 
@@ -212,12 +234,15 @@ namespace NeverseenCoop
         private static void Keys(Func<KeyCode, bool> pressed)
         {
             if (pressed(Plugin.MessageKey)) Saying = !saying && CanTalk;
-            for (int i = 0; saying && i < Chat.Count; i++)
+            if (saying && (pressed(KeyCode.Return) || pressed(KeyCode.KeypadEnter))) EnterInChat();
+            for (int i = 0; saying && !Writing && i < Chat.Count; i++)
                 if (pressed(KeyCode.Alpha1 + i) || pressed(KeyCode.Keypad1 + i)) { Saying = false; Chat.Say(i); }
             if (Lobby.Invited == null)
             {
                 if (pressed(Plugin.MenuKey)) IsOpen = !open;
                 else if (Writing) return;
+                else if (Race.Invited && pressed(Plugin.JoinKey)) { Race.Accept(); Refresh(); }
+                else if (Race.Invited && pressed(Plugin.DeclineKey)) { Race.Decline(); Refresh(); }
                 else if (pressed(Plugin.JoinKey) && Battle.On) { Battle.Current.ToggleRaise(); Refresh(); }
             }
             else if (!Lobby.Accepted && !Writing) // The menu stays closed meanwhile, or it would jump up after the answer.
@@ -241,9 +266,16 @@ namespace NeverseenCoop
                 foreach (KeyValuePair<byte, Lobby.Answer> a in Lobby.Answers) state += "|" + Session.NameOf(a.Key) + a.Value;
                 window.Show("gathering", state, BuildGathering);
             }
-            else if (!open || Lobby.Invited != null) window.Hide(); // An invitation to a fight must not be hidden behind the menu.
+            else if (Race.At == Race.Step.Asking)
+            {
+                string state = Race.Training + "";
+                foreach (KeyValuePair<byte, Lobby.Answer> a in Race.Answers) state += "|" + Session.NameOf(a.Key) + a.Value;
+                window.Show("race", state, BuildRaceGathering);
+            }
+            else if (!open || Lobby.Invited != null || Race.Invited) window.Hide(); // An invitation to a fight must not be hidden behind the menu.
             else if (page == Page.Settings)
                 window.Show("settings", Txt.Mode + Rules.Health + "/" + Rules.Power + Rules.Mine + Plugin.LookForUpdates, BuildSettings);
+            else if (Session.Active && page == Page.Race && Race.CanAsk) window.Show("trainings", "", BuildRaceChoice);
             else if (Session.Active && page == Page.Records) window.Show("records", RecordsState(), BuildRecords);
             else if (Session.Active && page == Page.Gifts && Session.Get(giftFor) != null && Session.Get(giftFor).HasHero)
                 window.Show("gifts" + giftFor, GiftsState(), BuildGifts);
@@ -348,10 +380,9 @@ namespace NeverseenCoop
         {
             UiWindow w = Window(root, 900f, Txt.T("USTAWIENIA", "SETTINGS"), CloseWindow);
             w.Body.Heading(Txt.T("JĘZYK MODA", "LANGUAGE OF THE MOD"), 12f);
-            RectTransform[] l = w.Body.Split(3, 80f, 30f);
-            LanguageButton(l[0], "auto", Txt.T("JAK W WINDOWS", "SAME AS WINDOWS"));
-            LanguageButton(l[1], "pl", "POLSKI");
-            LanguageButton(l[2], "en", "ENGLISH");
+            RectTransform[] above = w.Body.Split(4, 66f, 6f), below = w.Body.Split(4, 66f, 24f);
+            LanguageButton(above[0], "auto", Txt.T("AUTOMATYCZNY", "AUTOMATIC"));
+            for (int i = 0; i < Txt.Codes.Length; i++) LanguageButton(i < 3 ? above[i + 1] : below[i - 3], Txt.Codes[i], Txt.Names[i]);
 
             w.Body.Heading(Txt.T("SIŁA WROGÓW", "ENEMY STRENGTH"), 10f);
             w.Body.Text(Txt.T("Tyle wrogowie zyskują za każdego dodatkowego gracza w walce.", "What enemies gain for every extra player in a fight."),
@@ -370,10 +401,11 @@ namespace NeverseenCoop
             w.Body.Text(Txt.T("Gra pyta wtedy GitHub o numer najnowszej wersji. Niczego nie pobiera.", "The game then asks GitHub for the newest version number. It downloads nothing."),
                 24, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 20f);
 
-            RectTransform[] end = w.Body.Split(2, 84f, 0f);
+            RectTransform[] end = w.Body.Split(3, 84f, 0f);
             Ui.Button(end[0], Txt.T("GOTOWE", "DONE"), "ButtonRed", 32, Do(delegate { page = Page.Main; }));
-            UiButton normal = Ui.Button(end[1], Txt.T("DOMYŚLNA SIŁA", "DEFAULT STRENGTH"), "TabMiddle", 32,
+            UiButton normal = Ui.Button(end[1], Txt.T("DOMYŚLNA SIŁA", "DEFAULT STRENGTH"), "TabMiddle", 28,
                 Do(delegate { Rules.Set(Plugin.NormalHealth, Plugin.NormalPower); }));
+            Ui.Button(end[2], Txt.T("ZGŁOŚ BŁĄD", "REPORT A PROBLEM"), "TabMiddle", 28, Reports.Open);
             if (!Rules.Mine) normal.Off();
             w.Finish();
         }
@@ -456,11 +488,16 @@ namespace NeverseenCoop
         /// <summary>Everything about a player that our windows show.</summary>
         private static string PlayerState(PlayerInfo p)
         {
+            return LookOf(p) + p.HasHero + p.CanJoin + p.Level + p.Scene + p.InTutorial + p.DuelsWon + CatchUp.Bonus(p) + "|";
+        }
+
+        public static string LookOf(PlayerInfo p)
+        {
             int look = 0;
             if (p.Skin != null)
                 foreach (KeyValuePair<string, SlotState> s in p.Skin)
                     look = look * 31 + (s.Value.attachment ?? "").GetHashCode() + s.Value.color.GetHashCode() + (s.Value.hidden ? 1 : 0);
-            return p.Id + p.Name + "/" + p.HasHero + p.CanJoin + p.Level + p.Scene + p.InTutorial + p.DuelsWon + look + "|";
+            return p.Id + p.Name + "/" + look;
         }
 
         private static void BuildParty(RectTransform root)
@@ -501,19 +538,22 @@ namespace NeverseenCoop
                 Session.Close(null);
                 Toast(Txt.T("Co-op zakończony", "Co-op ended"), false);
             }));
-            w.Body.Text(Txt.T(Plugin.MenuKey + " otwiera i zamyka to okno, " + Plugin.MessageKey + " szybkie wiadomości.",
-                Plugin.MenuKey + " opens and closes this window, " + Plugin.MessageKey + " the quick messages."),
+            w.Body.Text(Plugin.MenuKey + Txt.T(" otwiera i zamyka to okno, ", " opens and closes this window, ")
+                + Plugin.MessageKey + Txt.T(" szybkie wiadomości.", " the quick messages."),
                 24, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 0f);
             w.Finish();
         }
 
         private static void PartyRow(RectTransform row, PlayerInfo p)
         {
+            int faster = Mathf.RoundToInt(CatchUp.Bonus(p) * 100f);
             Ui.Picture(row, "Slot", Color.white);
             Ui.Portrait(Ui.Node(row, "Face", 8f, 7f, 86f, 86f), p);
             Ui.Outline(Ui.Write(Ui.Node(row, "Name", 118f, 0f, 300f, 98f), Session.NameOf(p.Id).ToUpper(), 38, p.Color, Ui.Look.Bold, TextAnchor.MiddleLeft), 2.5f);
             if (p.HasHero)
-                Ui.Outline(Ui.Write(Ui.Node(row, "Level", 424f, 0f, 110f, 98f), Txt.T("POZ. ", "LV. ") + p.Level, 30, Color.white, Ui.Look.Bold, TextAnchor.MiddleLeft), 2f);
+                Ui.Outline(Ui.Write(Ui.Node(row, "Level", 424f, faster > 0 ? 14f : 0f, 110f, faster > 0 ? 36f : 98f), Txt.T("POZ. ", "LV. ") + p.Level, 30, Color.white, Ui.Look.Bold, TextAnchor.MiddleLeft), 2f);
+            if (faster > 0)
+                Ui.Write(Ui.Node(row, "Faster", 424f, 50f, 114f, 32f), "+" + faster + "% XP", 23, Ui.Gold, Ui.Look.Plain, TextAnchor.MiddleLeft);
             Ui.Write(Ui.Node(row, "Place", 540f, p.DuelsWon > 0 ? 14f : 0f, 190f, p.DuelsWon > 0 ? 36f : 98f), Txt.Place(p), 28, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleLeft);
             if (p.DuelsWon > 0)
                 Ui.Write(Ui.Node(row, "Duels", 540f, 50f, 190f, 32f), Txt.T("wygrane pojedynki: ", "duels won: ") + p.DuelsWon, 23, Ui.Gold, Ui.Look.Plain, TextAnchor.MiddleLeft);
@@ -648,11 +688,26 @@ namespace NeverseenCoop
 
         private static void BuildGathering(RectTransform root)
         {
-            bool duel = Lobby.Challenging;
-            UiWindow w = Window(root, 820f, duel ? Txt.T("POJEDYNEK!", "DUEL!") : Txt.T("DO WALKI!", "TO BATTLE!"), null);
-            if (!duel) w.Body.Text(Lobby.Title, 40, Ui.Ink, Ui.Look.Loud, TextAnchor.MiddleCenter, 2f);
-            w.Body.Text(duel ? Txt.T("Czekam na odpowiedź…", "Waiting for the answer…") : Txt.T("Czekam na drużynę…", "Waiting for the party…"), 28, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 18f);
-            foreach (KeyValuePair<byte, Lobby.Answer> a in Lobby.Answers)
+            if (Lobby.Challenging)
+                BuildAnswers(root, Txt.T("POJEDYNEK!", "DUEL!"), null, Lobby.Answers, null, delegate { if (Lobby.Gathering) Lobby.Cancel(); });
+            else
+                BuildAnswers(root, Txt.T("DO WALKI!", "TO BATTLE!"), Lobby.Title, Lobby.Answers,
+                    delegate { if (Lobby.Gathering) Lobby.StartFight(); }, delegate { if (Lobby.Gathering) Lobby.Cancel(); });
+        }
+
+        private static void BuildRaceGathering(RectTransform root)
+        {
+            BuildAnswers(root, Txt.T("WYŚCIG!", "RACE!"), Race.TrainingName, Race.Answers, Race.Meet, Race.Cancel);
+        }
+
+        /// <summary>Who comes along and who does not. Without a start button when there is only one player to wait for.</summary>
+        private static void BuildAnswers(RectTransform root, string title, string about, SortedDictionary<byte, Lobby.Answer> answers, Action start, Action cancel)
+        {
+            bool one = start == null;
+            UiWindow w = Window(root, 820f, title, null);
+            if (about != null) w.Body.Text(about, 40, Ui.Ink, Ui.Look.Loud, TextAnchor.MiddleCenter, 2f);
+            w.Body.Text(one ? Txt.T("Czekam na odpowiedź…", "Waiting for the answer…") : Txt.T("Czekam na drużynę…", "Waiting for the party…"), 28, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 18f);
+            foreach (KeyValuePair<byte, Lobby.Answer> a in answers)
             {
                 PlayerInfo p = Session.Get(a.Key);
                 if (p == null) continue;
@@ -667,16 +722,36 @@ namespace NeverseenCoop
                     joined || refused ? Ui.Look.Bold : Ui.Look.Plain, TextAnchor.MiddleRight), 2f);
             }
             w.Body.Y += 14f;
-            RectTransform[] b = w.Body.Split(duel ? 1 : 2, 88f, 0f);
-            if (duel) b[0].sizeDelta = new Vector2(320f, 88f);
-            else Ui.Button(b[0], Txt.T("ZACZNIJ TERAZ", "START NOW"), "ButtonRed", 34, Do(delegate { if (Lobby.Gathering) Lobby.StartFight(); }));
-            Ui.Button(b[b.Length - 1], Txt.T("ANULUJ", "CANCEL"), "TabMiddle", 34, Do(delegate { if (Lobby.Gathering) Lobby.Cancel(); }));
+            RectTransform[] b = w.Body.Split(one ? 1 : 2, 88f, 0f);
+            if (one) b[0].sizeDelta = new Vector2(320f, 88f);
+            else Ui.Button(b[0], Txt.T("ZACZNIJ TERAZ", "START NOW"), "ButtonRed", 34, Do(start));
+            Ui.Button(b[b.Length - 1], Txt.T("ANULUJ", "CANCEL"), "TabMiddle", 34, Do(cancel));
+            w.Finish();
+        }
+
+        private static void BuildRaceChoice(RectTransform root)
+        {
+            UiWindow w = Window(root, 760f, Txt.T("WYŚCIG", "RACE"), CloseWindow);
+            w.Body.Text(Txt.T("Ten sam trening, 60 sekund. Wygrywa najdłuższe combo.", "The same training, 60 seconds. The longest combo wins."),
+                28, Ui.Ink, Ui.Look.Plain, TextAnchor.MiddleCenter, 18f);
+            for (int t = 0; t < Records.Trainings.Length; t++)
+            {
+                int training = t;
+                UiButton b = Ui.Button(Middle(w.Body.Row(76f, 10f), 460f), Records.TrainingName(t).ToUpper(), "TabMiddleSelected", 34,
+                    Do(delegate { IsOpen = false; Race.Ask(training); }));
+                if (!Race.Unlocked(t)) b.Off();
+            }
             w.Finish();
         }
 
         private static void ShowInvitation()
         {
             Lobby.Invitation i = Lobby.Invited;
+            if (i == null && Race.Invited && !window.Visible)
+            {
+                invitation.Show("invited to race", Session.NameOf(Race.Asker) + Race.Training, BuildRaceInvitation);
+                return;
+            }
             if (i == null || window.Visible) { invitation.Hide(); return; }
             invitation.Show("invitation" + i.Id, Session.NameOf(i.Leader) + i.Title + i.Level + Lobby.Accepted, delegate(RectTransform root)
             {
@@ -701,6 +776,75 @@ namespace NeverseenCoop
             });
         }
 
+        private static void BuildRaceInvitation(RectTransform root)
+        {
+            RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 760f, 236f), 0.5f, 1f, 0f, -96f);
+            Ui.Picture(box, "FramePopUp", Color.white);
+            UiColumn c = new UiColumn(box, 60f, 48f, 640f);
+            c.Text(Session.NameOf(Race.Asker) + Txt.T(" zaprasza na wyścig!", " invites you to a race!"), 34, Ui.Ink, Ui.Look.Loud, TextAnchor.MiddleCenter, 0f);
+            c.Text(Race.TrainingName + Txt.T(", 60 sekund, wygrywa najdłuższe combo.", ", 60 seconds, the longest combo wins."), 28, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 10f);
+            RectTransform[] b = c.Split(2, 72f, 0f);
+            Ui.Button(b[0], Txt.T("DOŁĄCZ (", "JOIN (") + Plugin.JoinKey + ")", "ButtonRed", 30, Do(Race.Accept));
+            Ui.Button(b[1], Txt.T("NIE TERAZ (", "NOT NOW (") + Plugin.DeclineKey + ")", "TabMiddle", 30, Do(Race.Decline));
+            box.sizeDelta = new Vector2(760f, c.Y + 46f);
+        }
+
+        // ---------------------------------------------------------------- a race in the training camp
+
+        private static void ShowRace()
+        {
+            if (Race.At < Race.Step.Accepted || window.Visible || ScenesManager.Transitioning) { race.Hide(); return; }
+            if (Race.At <= Race.Step.Meeting)
+            {
+                string waiting = "";
+                foreach (Race.Runner r in Race.Runners.Values) if (!r.Here) waiting += (waiting.Length > 0 ? ", " : "") + r.Name;
+                bool leads = Race.Runners.Count > 0 && Race.Answers.Count > 0;
+                race.Show("race waits", leads ? waiting : "", delegate(RectTransform root)
+                {
+                    RectTransform box = Ui.Pin(Ui.Node(root, "Race", 0f, 0f, 620f, 74f), 0.5f, 1f, 0f, -130f);
+                    Ui.Plate(box);
+                    Ui.Outline(Ui.Write(Ui.Fill(box, "Text"), leads ? Txt.T("Czekam na: ", "Waiting for: ") + waiting : Txt.T("Wyścig zaraz się zacznie…", "The race is about to start…"),
+                        32, Color.white, Ui.Look.Bold, TextAnchor.MiddleCenter), 2.5f);
+                });
+                return;
+            }
+            if (Race.At == Race.Step.Counting)
+            {
+                race.Show("race counts", Race.Clock.ToString(), delegate(RectTransform root)
+                {
+                    Ui.Picture(Ui.Fill(root, "Dim"), null, new Color(0.04f, 0.02f, 0f, 0.45f)); // Also keeps the mouse off the camp.
+                    RectTransform number = Ui.Pin(Ui.Node(root, "Number", 0f, 0f, 600f, 260f), 0.5f, 0.5f, 0f, 60f);
+                    Ui.Outline(Ui.Write(number, Race.Clock.ToString(), 220, Ui.Gold, Ui.Look.Loud, TextAnchor.MiddleCenter), 6f);
+                    RectTransform name = Ui.Pin(Ui.Node(root, "Name", 0f, 0f, 900f, 60f), 0.5f, 0.5f, 0f, -110f);
+                    Ui.Outline(Ui.Write(name, Race.TrainingName.ToUpper(), 48, Color.white, Ui.Look.Loud, TextAnchor.MiddleCenter), 3f);
+                    Ui.Play("ScoreOK");
+                });
+                return;
+            }
+            bool over = Race.At == Race.Step.Over;
+            List<Race.Runner> places = Race.Places();
+            string state = Race.At + "/" + Race.Clock;
+            foreach (Race.Runner r in places) state += "|" + r.Name + r.Best + "/" + r.Now + r.Done;
+            race.Show("race runs", state, delegate(RectTransform root)
+            {
+                RectTransform box = Ui.Pin(Ui.Node(root, "Race", 0f, 0f, 400f, 78f + places.Count * 44f), 0f, 1f, 24f, -150f);
+                Ui.Plate(box);
+                string title = Race.At == Race.Step.Running ? (Race.Clock < 0 ? Txt.T("WYŚCIG", "RACE") : Race.Clock / 60 + ":" + (Race.Clock % 60).ToString("00"))
+                    : !over ? Txt.T("CZEKAM NA RESZTĘ", "WAITING FOR THE REST")
+                    : Race.Winner == null ? Txt.T("REMIS!", "A DRAW!") : Txt.T("WYGRYWA ", "WINNER: ") + Race.Winner.ToUpper();
+                Text head = Ui.Write(Ui.Node(box, "Title", 16f, 10f, 368f, 44f), title, Race.At == Race.Step.Running ? 40 : 30, Ui.Gold, Ui.Look.Loud, TextAnchor.MiddleCenter);
+                Ui.Outline(head, 2.5f);
+                for (int i = 0; i < places.Count; i++)
+                {
+                    float y = 58f + i * 44f;
+                    Race.Runner r = places[i];
+                    Ui.Outline(Ui.Write(Ui.Node(box, "Name", 22f, y, 190f, 42f), r.Name, 28, r.Color, Ui.Look.Bold, TextAnchor.MiddleLeft), 2f);
+                    if (!over && !r.Done) Ui.Write(Ui.Node(box, "Now", 206f, y, 80f, 42f), r.Now.ToString(), 26, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleRight);
+                    Ui.Outline(Ui.Write(Ui.Node(box, "Best", 290f, y, 88f, 42f), r.Best.ToString(), 32, r.Best == places[0].Best && r.Best > 0 ? Ui.Gold : Color.white, Ui.Look.Bold, TextAnchor.MiddleRight), 2f);
+                }
+            });
+        }
+
         // ---------------------------------------------------------------- small things over the game
 
         /// <summary>The co-op button on the title screen, or the list of players while playing.</summary>
@@ -711,9 +855,14 @@ namespace NeverseenCoop
             else if (!Session.Active || !Game.InWorld || (Battle.On && !Battle.Current.Over) || ScenesManager.Transitioning) side.Hide();
             else
             {
-                string state = Tutorial.Running.ToString();
+                string state = Tutorial.Running.ToString() + Race.CanAsk;
                 foreach (PlayerInfo p in Session.Players.Values) state += PlayerState(p);
                 side.Show("players", state, BuildPlayers);
+                foreach (PlayerInfo p in Session.Players.Values)
+                {
+                    Text place;
+                    if (placeTexts.TryGetValue(p.Id, out place) && place != null) place.text = Txt.Place(p);
+                }
             }
         }
 
@@ -741,18 +890,21 @@ namespace NeverseenCoop
             const float RowHeight = 66f;
             float y = 0f;
             RectTransform list = Ui.Pin(Ui.Node(root, "Players", 0f, 0f, 330f, 10f), 1f, 1f, -24f, -136f);
+            placeTexts.Clear();
             foreach (PlayerInfo p in Session.Players.Values)
             {
                 RectTransform row = Ui.Node(list, "Player", 0f, y, 330f, RowHeight);
                 Ui.Plate(row);
                 Ui.Portrait(Ui.Node(row, "Face", 5f, 4f, 57f, 57f), p);
                 Ui.Outline(Ui.Write(Ui.Node(row, "Name", 74f, 4f, 190f, 34f), Session.NameOf(p.Id), 27, p.Color, Ui.Look.Bold, TextAnchor.MiddleLeft), 2f);
-                Ui.Write(Ui.Node(row, "Place", 74f, 33f, 240f, 26f), Txt.Place(p), 22, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleLeft);
+                placeTexts[p.Id] = Ui.Write(Ui.Node(row, "Place", 74f, 33f, 240f, 26f), Txt.Place(p), 22, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleLeft);
                 if (p.HasHero) Ui.Outline(Ui.Write(Ui.Node(row, "Level", 260f, 4f, 56f, 34f), p.Level.ToString(), 27, Color.white, Ui.Look.Bold, TextAnchor.MiddleRight), 2f);
                 y += RowHeight + 5f;
             }
             Ui.Button(HudButton(list, y), Txt.T("MENU CO-OP (", "CO-OP MENU (") + Plugin.MenuKey + ")", "TabMiddle", 24, delegate { IsOpen = true; });
             Ui.Button(HudButton(list, y + 64f), Txt.T("WIADOMOŚĆ (", "MESSAGE (") + Plugin.MessageKey + ")", "TabMiddle", 24, delegate { Saying = !saying; });
+            if (Race.CanAsk)
+                Ui.Button(HudButton(list, y + 128f), Txt.T("WYŚCIG", "RACE"), "TabMiddleSelected", 24, Do(delegate { IsOpen = true; page = Page.Race; }));
             if (Tutorial.Running)
                 Ui.Button(HudButton(list, y + 128f), Txt.T("POMIŃ SAMOUCZEK", "SKIP THE TUTORIAL"), "TabMiddleSelected", 24, Do(SkipTutorial));
         }
@@ -871,23 +1023,70 @@ namespace NeverseenCoop
         private static void ShowPhrases()
         {
             if (saying && (!CanTalk || window.Visible)) Saying = false;
-            if (!saying) { phrases.Hide(); return; }
-            phrases.Show("phrases", "", delegate(RectTransform root)
+            if (!saying) { phrases.Hide(); history.Hide(); return; }
+            string deaf = "";
+            foreach (PlayerInfo p in Session.Players.Values)
+                if (p.Id != Session.Me && p.Version.Length == 0) deaf += (deaf.Length > 0 ? ", " : "") + Session.NameOf(p.Id);
+            phrases.Show("phrases", deaf, delegate(RectTransform root)
             {
-                RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 820f, 100f), 0.5f, 0.5f, 0f, 90f);
+                RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 620f, 100f), 0.5f, 0.5f, 330f, 40f);
                 Ui.Picture(box, "FramePopUp", Color.white);
-                UiColumn c = new UiColumn(box, 54f, 44f, 712f);
-                for (int i = 0; i < Chat.Count; i += 2)
+                UiColumn c = new UiColumn(box, 54f, 44f, 512f);
+                for (int i = 0; i < Chat.Count; i++)
                 {
-                    RectTransform[] cells = c.Split(2, 66f, 8f);
-                    for (int k = 0; k < 2; k++)
-                    {
-                        int index = i + k;
-                        Ui.Button(cells[k], (index + 1) + "   " + Chat.Phrase(index), "TabMiddle", 28, Do(delegate { Saying = false; Chat.Say(index); }));
-                    }
+                    int index = i;
+                    RectTransform cell = c.Split(1, 52f, 5f)[0];
+                    Ui.Button(cell, (index + 1) + "   " + Chat.Phrase(index), "TabMiddle", 26, Do(delegate { Saying = false; Chat.Say(index); }));
                 }
-                box.sizeDelta = new Vector2(820f, c.Y + 38f);
+                c.Y += 10f;
+                chatField = Ui.Input(c.Row(66f, 6f), typed, Txt.T("Enter - napisz wiadomość", "Enter - write a message"), delegate(string v) { typed = v; });
+                chatField.characterLimit = Chat.MostLetters;
+                if (deaf.Length > 0)
+                    c.Text(deaf + Txt.T(": wersja 2.0, nie zobaczy pisanych wiadomości", ": version 2.0, will not see written messages"), 22, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 0f);
+                box.sizeDelta = new Vector2(620f, c.Y + 38f);
             });
+            history.Show("history", Chat.Total + "", BuildHistory);
+        }
+
+        /// <summary>The last messages, the newest at the bottom. As many as there is room for.</summary>
+        private static void BuildHistory(RectTransform root)
+        {
+            const float Width = 512f, Height = 480f;
+            RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 620f, Height + 90f), 0.5f, 0.5f, -310f, 40f);
+            Ui.Picture(box, "FramePopUp", Color.white);
+            RectTransform area = Ui.Node(box, "Lines", 54f, 44f, Width, Height);
+            if (Chat.Lines.Count == 0)
+            {
+                Ui.Write(Ui.Fill(area, "Empty"), Txt.T("Nikt jeszcze nic nie napisał", "Nobody has written anything yet"), 26, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter);
+                return;
+            }
+            float bottom = Height;
+            for (int i = Chat.Lines.Count - 1; i >= 0; i--)
+            {
+                Chat.Line line = Chat.Lines[i];
+                RectTransform row = Ui.Node(area, "Line", 0f, 0f, Width, 30f);
+                Text name = Ui.Write(Ui.Node(row, "Name", 0f, 0f, 200f, 30f), line.Name, 25, Color.Lerp(line.Color, Ui.Ink, 0.55f), Ui.Look.Bold, TextAnchor.UpperLeft);
+                float left = Mathf.Min(name.preferredWidth, 200f) + 10f;
+                RectTransform words = Ui.Node(row, "Words", left, 0f, Width - left, 30f);
+                Text text = Ui.Write(words, line.Text, 25, Ui.Ink, Ui.Look.Plain, TextAnchor.UpperLeft);
+                float height = Mathf.Max(30f, text.preferredHeight);
+                bottom -= height + 4f;
+                if (bottom < 0f) { UnityEngine.Object.Destroy(row.gameObject); break; }
+                row.anchoredPosition = new Vector2(0f, -bottom);
+                words.sizeDelta = new Vector2(Width - left, height);
+            }
+        }
+
+        /// <summary>Enter sends what is written, or goes to the field where one can write.</summary>
+        private static void EnterInChat()
+        {
+            if (typed.Trim().Length > 0)
+            {
+                string text = typed;
+                Saying = false;
+                Chat.Write(text);
+            }
+            else if (chatField != null) chatField.ActivateInputField();
         }
 
         private static void ShowNotes()

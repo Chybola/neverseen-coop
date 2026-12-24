@@ -165,6 +165,8 @@ namespace NeverseenCoop
 
         private static Font FontFor(Look look)
         {
+            // The game's usual letters have no Russian ones. Chinese ones come from Windows, as in the rest of the game.
+            if (Txt.Code == "ru" && UISettings.RussianFont != null) return UISettings.RussianFont;
             string[] names = look == Look.Loud
                 ? new[] { "FiraSansExtraCondensed-Black", "FiraSansExtraCondensed-ExtraBold", "FiraSansExtraCondensed-Bold" }
                 : look == Look.Bold
@@ -438,7 +440,7 @@ namespace NeverseenCoop
         /// <summary>Kind says which window it is (null for none); state is everything on it that can change.</summary>
         public void Show(string newKind, string newState, Action<RectTransform> build)
         {
-            if (newKind != null) newState = Txt.Polish + newState; // Everything is written again after a change of language.
+            if (newKind != null) newState = Txt.Code + newState; // Everything is written again after a change of language.
             if (newKind == kind && newState == state) return;
             bool appears = newKind != kind;
             if (root != null)

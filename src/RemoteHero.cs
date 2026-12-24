@@ -25,7 +25,7 @@ namespace NeverseenCoop
         {
             f.Id = NpcId.None;
             f.Level = player.Level;
-            f.Race = Race.Soul;
+            f.Race = global::Race.Soul;
             f.Anim.SetFromResources("RemoteHero" + player.Id, "fighters", "Animation/Character/Soul/Soul_SkeletonData", f.transform);
             f.Anim.SetAlpha(0f);
             f.Anim.Direction = direction;

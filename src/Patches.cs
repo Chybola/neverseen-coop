@@ -235,10 +235,52 @@ namespace NeverseenCoop
     {
         private static bool Prefix(string id, ref bool __result)
         {
+            if (Overlay.TakesAllKeys)
+            {
+                __result = false;
+                return false;
+            }
             if (!Overlay.TakesNumberKeys || (id != "Flute" && !id.StartsWith("Potion"))) return true;
             __result = false;
             return false;
         }
+    }
+
+    [HarmonyPatch(typeof(SGInput), "GetHold")]
+    internal static class HeldKeysPatch
+    {
+        private static bool Prefix(ref bool __result)
+        {
+            if (!Overlay.TakesAllKeys) return true;
+            __result = false;
+            return false;
+        }
+    }
+
+    /// <summary>The camera reads its letters and arrows straight from the keyboard.</summary>
+    [HarmonyPatch(typeof(KineticMove), "Move")]
+    internal static class CameraKeysPatch
+    {
+        private static void Prefix(ref bool condLeft, ref bool condRight, ref bool condUp, ref bool condDown)
+        {
+            if (Overlay.TakesAllKeys) condLeft = condRight = condUp = condDown = false;
+        }
+    }
+
+    /// <summary>So does the hero window its Escape.</summary>
+    [HarmonyPatch(typeof(heroMenu.HeroMenu), "HandleShortcut")]
+    internal static class HeroMenuKeysPatch
+    {
+        private static bool Prefix() { return !Overlay.TakesAllKeys; }
+    }
+
+    // ==================================================================== catching up
+
+    /// <summary>Only the hero learns faster. The multiplier that the game shows at home stays what the home is worth.</summary>
+    [HarmonyPatch(typeof(XpHero), "increaseCoef", MethodType.Getter)]
+    internal static class CatchUpPatch
+    {
+        private static void Postfix(ref float __result) { __result *= 1f + CatchUp.Mine; }
     }
 
     // ==================================================================== duels

@@ -6,10 +6,20 @@ using UnityEngine;
 
 namespace NeverseenCoop
 {
-    /// <summary>Short ready messages. Only the number travels, so everyone reads them in their own language.</summary>
+    /// <summary>
+    /// Messages between the players. Of the ready ones only the number travels, so everyone reads them in their own language.
+    /// Written ones arrive as they were typed.
+    /// </summary>
     public static class Chat
     {
-        public const int Count = 8;
+        public class Line { public string Name, Text; public Color Color; }
+
+        public const int Count = 8, MostLetters = 100;
+        private const int Remembered = 20;
+        /// <summary>The last messages, the newest at the end.</summary>
+        public static readonly List<Line> Lines = new List<Line>();
+        /// <summary>Grows with every message, so the window knows when to draw them again.</summary>
+        public static int Total { get; private set; }
         private static float quietUntil;
 
         public static string Phrase(int index)
@@ -32,14 +42,49 @@ namespace NeverseenCoop
             if (!Session.Active || index < 0 || index >= Count || Time.realtimeSinceStartup < quietUntil) return;
             quietUntil = Time.realtimeSinceStartup + 0.7f;
             Session.Send(Msg.Say, Session.All, w => w.Write((byte)index));
-            Overlay.Toast(Txt.T("Ty: ", "You: ") + Phrase(index), false);
+            Show(Session.Me, Phrase(index));
+        }
+
+        public static void Write(string text)
+        {
+            text = Clean(text);
+            if (!Session.Active || text.Length == 0) return;
+            Session.Send(Msg.Text, Session.All, w => w.Write(text));
+            Show(Session.Me, text);
+        }
+
+        public static void Read(byte from, BinaryReader r)
+        {
+            string text = Clean(r.ReadString());
+            if (text.Length == 0) return;
+            Show(from, text);
+            Overlay.Ping();
+        }
+
+        /// <summary>One line without anything invisible in it.</summary>
+        private static string Clean(string text)
+        {
+            System.Text.StringBuilder clean = new System.Text.StringBuilder();
+            foreach (char c in text)
+                if (clean.Length < MostLetters && !char.IsControl(c)) clean.Append(c);
+            return clean.ToString().Trim();
+        }
+
+        private static void Show(byte from, string text)
+        {
+            PlayerInfo p = Session.Get(from);
+            bool me = from == Session.Me;
+            Lines.Add(new Line { Name = Session.NameOf(from), Text = text, Color = p == null ? Ui.Pale : p.Color });
+            if (Lines.Count > Remembered) Lines.RemoveAt(0);
+            Total++;
+            Overlay.Toast((me ? Txt.T("Ty", "You") : Session.NameOf(from)) + ": " + text, false, 4f + text.Length / 15f, true);
         }
 
         public static void Hear(byte from, BinaryReader r)
         {
             int index = r.ReadByte();
             if (index >= Count) return;
-            Overlay.Toast(Session.NameOf(from) + ": " + Phrase(index), false);
+            Show(from, Phrase(index));
             Overlay.Ping();
         }
     }

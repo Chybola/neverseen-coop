@@ -62,6 +62,7 @@ namespace NeverseenCoop
         {
             if (passing || scene != ScenesId.Combat || !Session.Active || ScenesManager.Transitioning || !Game.InWorld) return true;
             if (Gathering) return false;
+            Race.Withdraw();
             // Picking the very stage we are invited to (both press "Retry" after a defeat) means joining, not a second party.
             if (Invited != null && Invited.Kind == Kind.Stage && Invited.Location == Game.Save.stagesState.Location) { Accept(); return false; }
             List<byte> free = new List<byte>();
@@ -128,10 +129,12 @@ namespace NeverseenCoop
         }
 
         /// <summary>Nothing would get lost if we went into a fight now. Says what stands in the way.</summary>
-        private static bool Ready()
+        public static bool Ready()
         {
             if (Battle.On && Battle.Current.Over && !Battle.Current.LootTaken())
                 Overlay.Toast(Txt.T("Najpierw otwórz skrzynię i zbierz łupy", "Open the chest and collect the loot first"), false);
+            else if (Training.MainTraining.Running || Training.TrainingResult.Running)
+                Overlay.Toast(Txt.T("Najpierw skończ trening", "Finish your training first"), false);
             else if (!Game.CanJoinFight)
                 Overlay.Toast(Txt.T("Najpierw dokończ rozmowę albo zamknij okno", "Finish the conversation or close the window first"), false);
             else return true;

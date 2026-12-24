@@ -11,6 +11,7 @@ namespace NeverseenCoop
     public enum Msg : byte
     {
         Hello = 1, Welcome, Reject, PlayerLeft, Status, Ping, Bye, Rules, Say, Gift, GiftAnswer,
+        More = 12, Race, Text, // Unknown to version 2.0, which skips them.
         WorldRequest = 20, WorldFull, WorldDelta, MoneyDelta, MoneyTotal,
         Invite = 40, InviteCancel, Join, Decline, Start, Ready, Leave, Return,
         Wave = 60, WaveReady, Turn, TurnDone, Priority, Act, ActEnd, Stance,
@@ -35,6 +36,12 @@ namespace NeverseenCoop
         public int LostFight;
         public int[] Records = new int[NeverseenCoop.Records.Count];
         public Dictionary<string, SlotState> Skin;
+
+        // Told by Msg.More, so friends with version 2.0 leave these empty.
+        public string Version = "", Spot = "";
+        /// <summary>The training that is going on, as an index into Records.Trainings, or -1.</summary>
+        public int Training = -1;
+        public int Combo;
 
         public Color Color { get { return Palette[Id % Palette.Length]; } }
 
@@ -222,6 +229,7 @@ namespace NeverseenCoop
             way = null;
             Application.runInBackground = ranInBackground; // Alone, the game stops while its window is in the background.
             Duels.Reset();
+            Chat.Lines.Clear();
             WorldSync.Forget();
             if (reason != null) Overlay.Toast(reason, true);
             if (wasIn) Overlay.OnSessionEnded();
@@ -239,6 +247,8 @@ namespace NeverseenCoop
             old.Close();
             if (!wasActive) return; // Nobody was here yet, and what is kept for our return has to stay.
             Lobby.Reset();
+            Race.Reset();
+            Whereabouts.TellAgain();
             Gifts.Reset();
             Battle.OnSessionClosed();
             WorldSync.Reset();
@@ -414,6 +424,7 @@ namespace NeverseenCoop
             if (!Players.ContainsKey(id)) return;
             Overlay.Toast(NameOf(id) + Txt.T(" wychodzi z gry", " left the game"), false);
             Lobby.OnPlayerGone(id);
+            Race.OnPlayerGone(id);
             Battle.OnPlayerGone(id);
             Gifts.OnPlayerGone(id);
             WorldSync.OnPlayerGone(id);
@@ -511,6 +522,7 @@ namespace NeverseenCoop
             // Lets the other guests know that this player exists.
             byte[] status = Pack(w => { w.Write((byte)Msg.Status); w.Write(id); w.Write(All); Players[id].Write(w); });
             Forward(status, All, id);
+            Whereabouts.TellAgain();
             Overlay.Toast(Txt.T("Dołącza nowy gracz", "A new player is joining"), false);
         }
 
@@ -536,7 +548,10 @@ namespace NeverseenCoop
                     break;
                 case Msg.Reject:
                     string[] problem = r.ReadString().Split('\n');
-                    Failed(problem[Txt.Polish ? 0 : problem.Length - 1]);
+                    string english = problem[problem.Length - 1];
+                    System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(english, "^Mod versions differ: the host has (.+), you have (.+)$");
+                    Failed(m.Success ? Txt.T("Różne wersje moda: host ma ", "Mod versions differ: the host has ") + m.Groups[1].Value + Txt.T(", Ty masz ", ", you have ") + m.Groups[2].Value
+                        : Txt.T(problem[0], english));
                     break;
                 case Msg.Bye:
                     if (IsHost) RemovePlayer(from);
@@ -547,7 +562,11 @@ namespace NeverseenCoop
                     break;
                 case Msg.Status:
                     PlayerInfo info = Get(from);
-                    if (info == null) Players[from] = info = new PlayerInfo { Id = from };
+                    if (info == null)
+                    {
+                        Players[from] = info = new PlayerInfo { Id = from };
+                        Whereabouts.TellAgain();
+                    }
                     bool wasHere = info.HasHero;
                     int[] records = info.Records;
                     info.Read(r);
@@ -561,6 +580,15 @@ namespace NeverseenCoop
                     break;
                 case Msg.Say:
                     Chat.Hear(from, r);
+                    break;
+                case Msg.Text:
+                    Chat.Read(from, r);
+                    break;
+                case Msg.More:
+                    Whereabouts.Handle(from, r);
+                    break;
+                case Msg.Race:
+                    Race.Handle(from, r);
                     break;
                 case Msg.Gift:
                 case Msg.GiftAnswer:
