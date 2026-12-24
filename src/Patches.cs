@@ -535,9 +535,9 @@ namespace NeverseenCoop
             Fighter target = __instance.fighter;
             if (target.State.Dead) return false;
             if (!__instance.IsPositive(status.Id) && (status.Chance < Maths.Rand * 100f || target.TryResistStatus(status.Id))) return false;
-            fight.SendStatus(target, status, power);
+            fight.SendStatus(target, new Status(status.Id, fight.StunFor(target, status)), power);
             fight.Applying = true;
-            try { __instance.AddStatus(new Status(status.Id, status.Duration), power); }
+            try { __instance.AddStatus(new Status(status.Id, fight.StunFor(target, status)), power); }
             finally { fight.Applying = false; }
             return false;
         }

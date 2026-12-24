@@ -12,11 +12,11 @@ namespace NeverseenCoop
     {
         /// <summary>So many hits of a combo fill the bar.</summary>
         public const int FullCharge = 12;
-        private const float StrikePower = 2f, StrikeTakes = 1.9f, StrikeLands = 0.5f, StrikeReach = 3.4f;
+        private const float StrikePower = 2.5f, StrikeTakes = 1.9f, StrikeLands = 0.5f, StrikeReach = 3.4f;
 
         private bool strikeWanted;
         private byte strikeBy = Nobody;
-        private int bossTurn, enemyRounds;
+        private int bossRounds, bossUsual, enemyRounds;
         private bool goneAgain;
 
         /// <summary>How full the bar of the team strike is. The leader counts.</summary>
@@ -149,17 +149,24 @@ namespace NeverseenCoop
         public bool BossActs(FighterEnemy e)
         {
             if (!WithBoss || !IsLeader || !e.IsBoss) return false;
-            bossTurn++;
+            if (!goneAgain) bossRounds++;
+            bool big = !goneAgain && bossRounds % TeamBoss.Every == 0;
             if (!Raging && e.HealthPool.Ratio <= TeamBoss.RageAt)
             {
                 Raging = true;
                 e.Status.AddStatus(new Status(StatusId.Strong, 4), 0f);
                 ShowRage();
             }
-            BossReady = (bossTurn + 1) % TeamBoss.Every == 0;
+            BossReady = (bossRounds + 1) % TeamBoss.Every == 0;
             TellBoss(Session.All);
-            e.ActionManager.Do(TeamBoss.Action(e.Id, bossTurn));
+            e.ActionManager.Do(TeamBoss.Action(e.Id, big, big ? 0 : bossUsual++));
             return true;
+        }
+
+        /// <summary>A stun of the boss costs a hero one turn, or the whole party would lie there most of the time.</summary>
+        public int StunFor(Fighter target, Status status)
+        {
+            return WithBoss && status.Id == StatusId.Stun && !(target is FighterEnemy) ? 1 : status.Duration;
         }
 
         private void TellBoss(byte to) { Tell(to, Word.Boss, w => { w.Write(BossReady); w.Write(Raging); }); }

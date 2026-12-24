@@ -45,8 +45,8 @@ namespace NeverseenCoop
     /// <summary>One very strong enemy for the whole party, whenever they like. It waits in a place the party already knows.</summary>
     public static class TeamBoss
     {
-        public const float Health = 3f, Power = 0.75f, Loot = 4f, Battles = 2f, PartOfLevel = 0.3f, Size = 1.2f, RageAt = 0.5f;
-        /// <summary>Every third turn is the big one.</summary>
+        public const float Health = 2f, Power = 0.65f, Loot = 4f, Battles = 2f, PartOfLevel = 0.3f, Size = 1.2f, RageAt = 0.5f;
+        /// <summary>Every third round begins with the big one.</summary>
         public const int Every = 3;
 
         private struct Kind { public NpcId Id; public ActionId Big; public ActionId[] Usual; }
@@ -101,10 +101,9 @@ namespace NeverseenCoop
                 place.FlipEnvironment, place.Id, false, ScenesId.Combat, new[] { wave });
         }
 
-        public static ActionId Action(NpcId boss, int turn)
+        public static ActionId Action(NpcId boss, bool big, int usual)
         {
-            foreach (Kind k in kinds)
-                if (k.Id == boss) return turn % Every == 0 ? k.Big : k.Usual[(turn - turn / Every - 1) % k.Usual.Length];
+            foreach (Kind k in kinds) if (k.Id == boss) return big ? k.Big : k.Usual[usual % k.Usual.Length];
             return ActionId.AtkMelee;
         }
     }
