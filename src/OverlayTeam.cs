@@ -77,8 +77,9 @@ namespace NeverseenCoop
             if (!p.HasHero) card.Off();
             if (id == Session.Me) return;
             UiButton gift = RowButton(row, 142f, 134f, Txt.T("PREZENT", "GIFT"), delegate { OpenGifts(id, false); });
-            UiButton duel = RowButton(row, 0f, 142f, Txt.T("POJEDYNEK", "DUEL"), delegate { IsOpen = false; Lobby.Challenge(id); });
             if (!p.HasHero || !Game.InWorld) gift.Off();
+            if (Live.CanWatch(p)) { RowButton(row, 0f, 142f, Txt.T("OGLĄDAJ", "WATCH"), delegate { OpenLive(id); }); return; }
+            UiButton duel = RowButton(row, 0f, 142f, Txt.T("POJEDYNEK", "DUEL"), delegate { IsOpen = false; Lobby.Challenge(id); });
             if (!p.HasHero || !p.CanJoin || !Game.CanBeInvited) duel.Off();
         }
 

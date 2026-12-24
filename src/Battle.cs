@@ -37,6 +37,8 @@ namespace NeverseenCoop
         public int Twists;
         public NpcId Boss;
         public int BossLevel;
+        /// <summary>In a duel of teams: how many at the beginning of the party belong to the leader's team. Otherwise 0.</summary>
+        public int Teams;
 
         public BattleSetup Copy()
         {
@@ -65,6 +67,7 @@ namespace NeverseenCoop
             w.Write((byte)Twists);
             w.Write((int)Boss);
             w.Write(BossLevel);
+            w.Write((byte)Teams);
         }
 
         public static BattleSetup Read(BinaryReader r)
@@ -87,6 +90,7 @@ namespace NeverseenCoop
             s.Twists = r.ReadByte() & NeverseenCoop.Twists.All;
             s.Boss = (NpcId)r.ReadInt32();
             s.BossLevel = r.ReadInt32();
+            s.Teams = r.ReadByte();
             return s;
         }
     }
@@ -235,6 +239,7 @@ namespace NeverseenCoop
         public Fight(BattleSetup setup)
         {
             Setup = setup;
+            MakeSides();
             HitPower = 1f;
             Party = new List<byte>(setup.Party);
             leader = setup.Leader;
@@ -334,17 +339,17 @@ namespace NeverseenCoop
                 if (id == Session.Me)
                 {
                     m.Allies.Add(m.hero);
-                    PlaceAlly(m.hero, Duel ? 0 : slot);
+                    PlaceAlly(m.hero, PlaceOf(slot));
                     m.hero.OnDie += m.onAllyDie;
                     continue;
                 }
                 PlayerInfo info = Session.Get(id);
-                if (Duel || id == Nobody || !Party.Contains(id) || info == null || info.Skin == null) continue;
+                if (!OnOurSide(id) || id == Nobody || !Party.Contains(id) || info == null || info.Skin == null) continue;
                 RemoteHero remote = di.InstantiateComponentOnNewGameObject<RemoteHero>();
                 remote.SetPlayer(info);
                 puppets[id] = remote;
                 m.Allies.Add(remote);
-                PlaceAlly(remote, slot);
+                PlaceAlly(remote, PlaceOf(slot));
                 remote.OnDie += m.onAllyDie;
             }
             UnityEngine.Object.Destroy(m.merc);
@@ -359,7 +364,7 @@ namespace NeverseenCoop
             else UnityEngine.Object.Destroy(m.pet);
 
             int order = -1;
-            if (Duel) PlaceRival(m, di, container, ui);
+            if (Duel) PlaceRivals(m, di, container, ui);
             else
             {
                 m.hero.Pickpocket += m.onPickpocket;
@@ -386,14 +391,14 @@ namespace NeverseenCoop
             loot.CurrStageData = m.CurrStageData;
             ui.WaveView.Set(Duel ? 1 : m.CurrStageData.NbWaves);
             ui.ButtonBack.Clicked += m.onBack;
-            string title = Duel ? HeroState.Name + " vs " + rivalName : CombatManager.IsEndless
+            string title = Duel ? OurNames + " vs " + rivalName : CombatManager.IsEndless
                 ? Loc.Get("Interface/PopUp/Endless/Stage") + " " + (m.endlessState.StageIndex + 1)
                 : WithBoss ? TeamBoss.NameOf(Setup.Boss) : m.CurrStageData.TitleLocalized;
             DOVirtual.DelayedCall(0.5f, delegate { ui.DisplayIntro(title); }, false).SetId(CombatManager.DelayedCallIntro);
             DOVirtual.DelayedCall(m.settings.SpawnDelay, m.spawnAllies, false).SetId(CombatManager.DelayedCallSpawn);
             if (Duel)
             {
-                if (rival != null) DOVirtual.DelayedCall(m.settings.SpawnDelay, rival.Spawn, false).SetId(CombatManager.DelayedCallSpawn);
+                foreach (Rival r in rivals) DOVirtual.DelayedCall(m.settings.SpawnDelay, r.Spawn, false).SetId(CombatManager.DelayedCallSpawn);
                 DOVirtual.DelayedCall(m.settings.CombatStartDelay + m.settings.SpawnDuration, StartDuel, false).SetId(CombatManager.DelayedCallCreateWave);
             }
             else DOVirtual.DelayedCall(m.settings.CombatStartDelay, m.createWave, false).SetId(CombatManager.DelayedCallCreateWave);
@@ -410,7 +415,9 @@ namespace NeverseenCoop
         }
 
         /// <summary>How many places our side of the arena has. A place stays free when its player is gone.</summary>
-        private int Places { get { return Duel ? 1 : Setup.Party.Count + (petFights ? 1 : 0); } }
+        private int Places { get { return Duel ? Mathf.Max(1, Setup.Teams) : Setup.Party.Count + (petFights ? 1 : 0); } }
+
+        private int PlaceOf(int slot) { return !Duel ? slot : Teams ? slot % Setup.Teams : 0; }
 
         private void PlaceAlly(Fighter ally, int place)
         {
@@ -551,13 +558,15 @@ namespace NeverseenCoop
                 WaitingFor = ReadyForWave(Session.Me) ? MissingForWave() : null;
                 return;
             }
-            if (Duel && !loaded.Contains(rival.Player.Id) && Time.realtimeSinceStartup > loadDeadline)
-            {
-                byte late = rival.Player.Id;
-                Announce(Msg.Leave, w => w.Write(late));
-                Remove(late, true);
-                return;
-            }
+            if (Duel && Time.realtimeSinceStartup > loadDeadline)
+                foreach (byte late in new List<byte>(Party))
+                {
+                    if (loaded.Contains(late)) continue;
+                    byte id = late;
+                    Announce(Msg.Leave, w => w.Write(id));
+                    Remove(id, true);
+                    return;
+                }
             if (!Duel) WatchForReturns();
             RunTurns();
         }
@@ -617,7 +626,7 @@ namespace NeverseenCoop
                 {
                     Plugin.Log.LogWarning("No answer to a turn from player " + awaiting);
                     awaiting = Nobody;
-                    if (Duel) Manager.allyTurnIndex = 0;
+                    if (Duel) NextInDuel();
                     else Manager.allyTurnIndex++;
                 }
                 return;
@@ -979,7 +988,7 @@ namespace NeverseenCoop
             if (IsLeader) CloseDoor(); // The next leader opens it again.
             // Whoever closes the whole game may still come back into the fight, so for the others that is a lost connection.
             if (Duel || !Plugin.Closing) Announce(Msg.Leave, w => w.Write(Session.Me));
-            if (Duel && rival != null) Duels.Count(rivalName, false);
+            if (Duel && rivals.Count > 0) CountDuel(false);
         }
 
         /// <summary>Lost means that the connection broke, so this player may come back.</summary>
@@ -1020,7 +1029,7 @@ namespace NeverseenCoop
                         Slot = (byte)slot, Name = Puppet.PlayerOf(remote).Name, Id = id, Body = remote,
                         Health = remote.State.Dead ? 0f : remote.HealthPool.Ratio
                     });
-                noContest = lost;
+                noContest = lost && !Teams;
                 Kill(remote, false);
             }
             if (lostLeader && IsLeader && !Over) TakeLead();
@@ -1079,7 +1088,7 @@ namespace NeverseenCoop
                     awaiting = Nobody;
                     Fighter who;
                     if (!counted) return;
-                    if (Duel) Manager.allyTurnIndex = 0;
+                    if (Duel) NextInDuel();
                     else if (puppets.TryGetValue(from, out who) && Manager.Allies.Contains(who)) Manager.allyTurnIndex++;
                     return;
                 case Msg.Wave:

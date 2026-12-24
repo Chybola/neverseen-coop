@@ -313,6 +313,8 @@ namespace NeverseenCoop
             Gifts.Reset();
             Gear.Reset();
             Votes.Reset();
+            Cup.Reset();
+            Live.Reset();
             Battle.OnSessionClosed();
             WorldSync.Reset();
             Players.Clear();
@@ -496,6 +498,8 @@ namespace NeverseenCoop
             Gifts.OnPlayerGone(id);
             Gear.OnPlayerGone(id);
             Votes.OnPlayerGone(id);
+            Cup.OnPlayerGone(id);
+            Live.OnPlayerGone(id);
             WorldSync.OnPlayerGone(id);
             Players.Remove(id);
             lastHeard.Remove(id);
@@ -686,6 +690,12 @@ namespace NeverseenCoop
                     break;
                 case Msg.Vote:
                     Votes.Handle(from, r);
+                    break;
+                case Msg.Cup:
+                    Cup.Handle(from, r);
+                    break;
+                case Msg.Live:
+                    Live.Handle(from, r);
                     break;
                 default:
                     if ((byte)type < 40) WorldSync.Handle(type, from, r);

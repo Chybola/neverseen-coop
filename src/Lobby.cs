@@ -12,8 +12,8 @@ namespace NeverseenCoop
     public static class Lobby
     {
         public enum Answer { Waiting, Joined, Declined }
-        /// <summary>A stage together, a duel, or the way back into a fight that is still running. Since 4.0 also a team boss.</summary>
-        public enum Kind : byte { Stage, Duel, Back, Boss }
+        /// <summary>A stage together, a duel, or the way back into a fight that is still running. Since 4.0 also a team boss and a duel of two teams.</summary>
+        public enum Kind : byte { Stage, Duel, Back, Boss, Teams }
 
         public class Invitation
         {
@@ -35,6 +35,7 @@ namespace NeverseenCoop
         private static Kind kind;
         private static NpcId boss;
         private static int bossLevel;
+        private static byte partner;
 
         /// <summary>How dangerous our next fight will be. The choice stays until the session ends.</summary>
         public static int Danger { get { return CanChooseDanger ? danger : 0; } }
@@ -85,7 +86,7 @@ namespace NeverseenCoop
         public static int Id { get; private set; }
         public static string Title { get; private set; }
         /// <summary>We are waiting for an answer to a challenge, not for a party.</summary>
-        public static bool Challenging { get { return kind == Kind.Duel; } }
+        public static bool Challenging { get { return kind == Kind.Duel || kind == Kind.Teams; } }
         public static Kind What { get { return kind; } }
         public static readonly SortedDictionary<byte, Answer> Answers = new SortedDictionary<byte, Answer>();
 
@@ -149,9 +150,11 @@ namespace NeverseenCoop
             return false;
         }
 
+        private static int NewId() { return (Session.Me + 1) * 100000 + ++counter; }
+
         private static void Invite(List<byte> players, int level)
         {
-            Id = (Session.Me + 1) * 100000 + ++counter;
+            Id = NewId();
             Answers.Clear();
             foreach (byte id in players) Answers[id] = Answer.Waiting;
             Gathering = true;
@@ -175,6 +178,54 @@ namespace NeverseenCoop
             location = Duels.PickArena();
             Title = Txt.T("Pojedynek", "Duel");
             Invite(new List<byte> { rival }, 0);
+        }
+
+        /// <summary>All four players, and everybody knows what a duel of teams is.</summary>
+        public static bool CanTeamUp
+        {
+            get
+            {
+                if (Session.Players.Count != 4) return false;
+                foreach (PlayerInfo p in Session.Players.Values) if (p.Id != Session.Me && !(p.HasHero && p.CanJoin && p.Knows(4))) return false;
+                return true;
+            }
+        }
+
+        /// <summary>We and a friend against the other two.</summary>
+        public static void ChallengeTeams(byte with)
+        {
+            if (Gathering || Battle.Next != null || !CanTeamUp || !Ready()) return;
+            List<byte> others = new List<byte>(Session.Players.Keys);
+            others.Remove(Session.Me);
+            kind = Kind.Teams;
+            partner = with;
+            location = Duels.PickArena();
+            string against = "";
+            foreach (byte id in others) if (id != with) against += (against.Length > 0 ? " + " : "") + Session.NameOf(id);
+            Title = Session.NameOf(Session.Me) + " + " + Session.NameOf(with) + "  vs  " + against;
+            Invite(others, 0);
+        }
+
+        /// <summary>A duel that was agreed on before, so nobody is asked again. False when we are busy.</summary>
+        public static bool StartDuel(byte rival)
+        {
+            PlayerInfo p = Session.Get(rival);
+            if (p == null || !p.HasHero || Gathering || Battle.Next != null || !Free) return false;
+            Decline();
+            BattleSetup setup = new BattleSetup { Id = NewId(), Leader = Session.Me, Location = Duels.PickArena(), Duel = true };
+            setup.Party.Add(Session.Me);
+            setup.Party.Add(rival);
+            Begin(setup);
+            return true;
+        }
+
+        /// <summary>Like Ready, but without telling anybody what stands in the way.</summary>
+        public static bool Free
+        {
+            get
+            {
+                return Game.CanJoinFight && !Race.Busy && !(Battle.On && Battle.Current.Over && !Battle.Current.Manager.ui.ButtonBack.Visible);
+            }
         }
 
         /// <summary>Asks everybody who can come to fight the team boss.</summary>
@@ -229,6 +280,22 @@ namespace NeverseenCoop
                 Id = Id, Leader = Session.Me, Location = location, EndlessIndex = Game.Save.endlessState.StageIndex,
                 HpPerPlayer = Rules.Health, PowerPerPlayer = Rules.Power, Duel = Challenging, Danger = Danger, Twists = Twists
             };
+            if (kind == Kind.Teams)
+            {
+                foreach (Answer a in Answers.Values)
+                {
+                    if (a == Answer.Joined) continue;
+                    Session.Send(Msg.InviteCancel, Session.All, w => w.Write(Id));
+                    Overlay.Toast(Txt.T("Nic z tego, do 2 na 2 potrzeba wszystkich czterech graczy", "No luck, two against two needs all four players"), false);
+                    return;
+                }
+                setup.Teams = 2;
+                setup.Party.Add(Session.Me);
+                setup.Party.Add(partner);
+                foreach (byte id in Answers.Keys) if (id != partner) setup.Party.Add(id);
+                Begin(setup);
+                return;
+            }
             if (kind == Kind.Boss) { setup.Mode = Mode.Boss; setup.Boss = boss; setup.BossLevel = bossLevel; }
             setup.Party.Add(Session.Me);
             foreach (KeyValuePair<byte, Answer> a in Answers) if (a.Value == Answer.Joined) setup.Party.Add(a.Key);
@@ -249,6 +316,11 @@ namespace NeverseenCoop
                 setup.PetLevel = xp.Level;
                 setup.PetHp = NpcHelper.HealthPet(NpcFighterData.Get(pet), xp.Level);
             }
+            Begin(setup);
+        }
+
+        private static void Begin(BattleSetup setup)
+        {
             Session.PushStatusNow();
             Session.Send(Msg.Start, Session.All, setup.Write);
             Battle.Begin(setup);
@@ -284,6 +356,7 @@ namespace NeverseenCoop
                 if (!Game.InWorld) { Cancel(); return; }
                 bool waiting = false;
                 foreach (Answer a in Answers.Values) if (a == Answer.Waiting) waiting = true;
+                if (kind == Kind.Teams) foreach (Answer a in Answers.Values) if (a == Answer.Declined) { StartFight(); return; } // Which then says why not.
                 TellDanger();
                 if (!waiting) StartFight();
             }

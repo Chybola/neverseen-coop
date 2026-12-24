@@ -145,10 +145,12 @@ namespace NeverseenCoop
             Guard(Lobby.Update);
             Guard(Race.Update);
             Guard(Votes.Update);
+            Guard(Cup.Update);
             Guard(Whereabouts.Update);
             Guard(Feats.Update);
             Guard(Goals.Update);
             Guard(Battle.Update);
+            Guard(Live.Update);
             Guard(Marks.Update);
             Guard(Taskbar.Update);
             Guard(Overlay.Update);
