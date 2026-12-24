@@ -21,7 +21,7 @@ namespace NeverseenCoop
     [BepInPlugin("neverseen.coop", "Neverseen Co-op", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "3.1.0";
+        public const string Version = "4.0.0";
         /// <summary>Changes only when two versions could no longer play together.</summary>
         public const string Network = "2.0.0";
         public const int MaxPlayers = 4;
@@ -38,7 +38,7 @@ namespace NeverseenCoop
         private static ConfigEntry<string> lastAddress, language;
         private static ConfigEntry<float> enemyHealth, enemyPower;
         private static ConfigEntry<KeyCode> menuKey, messageKey;
-        private static ConfigEntry<bool> lookForUpdates, showFaces, showBubbles, showGoals, sounds, flash, autoAccept;
+        private static ConfigEntry<bool> lookForUpdates, showFaces, showBubbles, showGoals, sounds, flash, autoAccept, askSpending;
         private static Plugin instance;
 
         /// <summary>The whole game is being closed, not just a fight left.</summary>
@@ -76,6 +76,8 @@ namespace NeverseenCoop
         /// <summary>The button of the game in the task bar blinks when somebody needs us and another window is in front.</summary>
         public static bool Flash { get { return flash.Value; } set { flash.Value = value; } }
         public static bool AutoAccept { get { return autoAccept.Value; } set { autoAccept.Value = value; } }
+        /// <summary>Big purchases with the shared gold are put to the vote. The host's choice counts.</summary>
+        public static bool AskSpending { get { return askSpending.Value; } set { askSpending.Value = value; } }
         public static string LastAddress { get { return lastAddress.Value; } set { lastAddress.Value = value; } }
 
         private void Awake()
@@ -99,6 +101,7 @@ namespace NeverseenCoop
             sounds = Config.Bind("Interfejs", "Sounds", true, "Dzwieki moda przy zaproszeniach i wiadomosciach. | Sounds of the mod for invitations and messages.");
             flash = Config.Bind("Interfejs", "FlashTaskbar", true, "Gra miga na pasku zadan, gdy ktos Cie wola. | The game blinks in the task bar when somebody needs you.");
             autoAccept = Config.Bind("Interfejs", "AutoAccept", false, "Dolaczaj do walk bez pytania. | Join fights without asking.");
+            askSpending = Config.Bind("Interfejs", "AskSpending", true, "Pyta druzyne przed duzym wydatkiem. | Asks the party before a big purchase.");
             language = Config.Bind("Interfejs", "Jezyk", "auto", "auto, pl, en, de, fr, es, ru albo zh. | auto, pl, en, de, fr, es, ru or zh.");
             Txt.Mode = language.Value.Trim().ToLower();
             if (Array.IndexOf(Txt.Codes, Txt.Mode) < 0) Txt.Mode = "auto";
@@ -141,6 +144,7 @@ namespace NeverseenCoop
             Guard(WorldSync.Update);
             Guard(Lobby.Update);
             Guard(Race.Update);
+            Guard(Votes.Update);
             Guard(Whereabouts.Update);
             Guard(Feats.Update);
             Guard(Goals.Update);

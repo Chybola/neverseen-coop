@@ -265,6 +265,8 @@ namespace NeverseenCoop
                 else if (Writing) return;
                 else if (Race.Invited && pressed(Plugin.JoinKey)) { Race.Accept(); Refresh(); }
                 else if (Race.Invited && pressed(Plugin.DeclineKey)) { Race.Decline(); Refresh(); }
+                else if (Votes.Asked && pressed(Plugin.JoinKey)) { Votes.Answer(true); Refresh(); }
+                else if (Votes.Asked && pressed(Plugin.DeclineKey)) { Votes.Answer(false); Refresh(); }
                 else if (pressed(Plugin.JoinKey) && Battle.On) { Battle.Current.ToggleRaise(); Refresh(); }
             }
             else if (!Lobby.Accepted && !Writing) // The menu stays closed meanwhile, or it would jump up after the answer.
@@ -297,7 +299,7 @@ namespace NeverseenCoop
             else if (!open || Lobby.Invited != null || Race.Invited) window.Hide(); // An invitation to a fight must not be hidden behind the menu.
             else if (page == Page.Settings)
                 window.Show("settings" + tab, SettingsState(), BuildSettings);
-            else if (Session.Active && page == Page.Solo && OnTitle) window.Show("solo", SoloHeroes.Found.Count + "/" + freeSlot + Session.IsHost, BuildSolo);
+            else if (Session.Active && page == Page.Solo && OnTitle) window.Show("solo", SoloHeroes.ToSolo + "/" + SoloHeroes.Found.Count + "/" + freeSlot + Session.IsHost, BuildSolo);
             else if (Session.Active && page == Page.Goals) window.Show("goals", Goals.Changes + "/" + Goals.Shown, BuildGoals);
             else if (Session.Active && page == Page.Journal) window.Show("journal", Journal.Total + "", BuildJournal);
             else if (Session.Active && page == Page.Card && Session.Get(cardOf) != null) window.Show("card" + cardOf, CardState(), BuildCard);
@@ -552,7 +554,12 @@ namespace NeverseenCoop
 
         private static string GiftsState()
         {
-            string state = Session.Get(giftFor).Name;
+            string state = Session.Get(giftFor).Name + giftGear;
+            if (giftGear)
+            {
+                foreach (string id in Gear.Spare()) state += "/" + id;
+                return state + "/" + gearPage + Session.Get(giftFor).Knows(4);
+            }
             foreach (ItemId item in Gifts.Items) state += "/" + Gifts.Mine(item);
             return state;
         }
@@ -562,7 +569,11 @@ namespace NeverseenCoop
             byte to = giftFor;
             UiWindow w = Window(root, 860f, Txt.T("PREZENT", "GIFT"), CloseWindow);
             w.Body.Text(Txt.T("Dla kogo: ", "For: ") + Session.NameOf(to), 34, Ui.Ink, Ui.Look.Bold, TextAnchor.MiddleCenter, 16f);
-            foreach (ItemId item in Gifts.Items)
+            RectTransform[] kinds = w.Body.Split(2, 70f, 16f);
+            Ui.Button(kinds[0], Txt.T("PRZEDMIOTY", "ITEMS"), giftGear ? "TabMiddle" : "TabMiddleSelected", 30, Do(delegate { giftGear = false; }));
+            Ui.Button(kinds[1], Txt.T("EKWIPUNEK", "EQUIPMENT"), giftGear ? "TabMiddleSelected" : "TabMiddle", 30, Do(delegate { giftGear = true; }));
+            if (giftGear) GearRows(w, to);
+            else foreach (ItemId item in Gifts.Items)
             {
                 ItemId it = item;
                 int count = Gifts.Mine(it);
@@ -648,15 +659,7 @@ namespace NeverseenCoop
                     Do(delegate { if (Session.Steam != null && Session.Steam.Invite(who)) invited.Add(who.m_SteamID); }));
                 if (sent || !Session.Steam.LobbyReady) b.Off();
             }
-            if (pages > 1)
-            {
-                RectTransform[] b = w.Body.Split(3, 56f, 0f);
-                UiButton back = Ui.Button(b[0], Txt.T("WSTECZ", "BACK"), "TabMiddle", 26, Do(delegate { friendsPage--; }));
-                Ui.Write(b[1], (friendsPage + 1) + " / " + pages, 28, Ui.Ink, Ui.Look.Bold, TextAnchor.MiddleCenter);
-                UiButton next = Ui.Button(b[2], Txt.T("DALEJ", "NEXT"), "TabMiddle", 26, Do(delegate { friendsPage++; }));
-                if (friendsPage == 0) back.Off();
-                if (friendsPage == pages - 1) next.Off();
-            }
+            if (pages > 1) Pages(w, friendsPage, pages, delegate(int turn) { friendsPage += turn; });
             w.Body.Y += 16f;
         }
 
@@ -727,6 +730,11 @@ namespace NeverseenCoop
             if (i == null && Race.Invited && !window.Visible)
             {
                 invitation.Show("invited to race", Session.NameOf(Race.Asker) + Race.Training, BuildRaceInvitation);
+                return;
+            }
+            if (i == null && Votes.Asked && !window.Visible)
+            {
+                invitation.Show("vote", Session.NameOf(Votes.Asker) + Votes.AskedPrice, BuildVote);
                 return;
             }
             if (i == null || window.Visible) { invitation.Hide(); return; }
@@ -862,7 +870,7 @@ namespace NeverseenCoop
             RectTransform bring = Ui.Pin(Ui.Node(root, "Button", 0f, 0f, 560f, 72f), 0.5f, 1f, 0f, 0f);
             bring.pivot = new Vector2(0.5f, 0.5f);
             bring.anchoredPosition = new Vector2(0f, -950f);
-            Ui.Button(bring, Txt.T("WEŹ POSTAĆ Z GRY SOLO", "BRING A HERO FROM SOLO"), "TabMiddleSelected", 30, Do(OpenSolo));
+            Ui.Button(bring, Txt.T("PRZENIEŚ POSTAĆ: SOLO / CO-OP", "MOVE A HERO: SOLO / CO-OP"), "TabMiddleSelected", 30, Do(delegate { OpenSolo(false); }));
             Ui.Outline(Ui.Write(Ui.Pin(Ui.Node(root, "Hint", 0f, 0f, 1000f, 36f), 0.5f, 1f, 0f, -480f),
                 Txt.T("Wybierz miejsce zapisu i stwórz swojego bohatera", "Pick a save slot and create your hero"), 30, Color.white, Ui.Look.Bold, TextAnchor.MiddleCenter), 2.5f);
         }

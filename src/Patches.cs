@@ -71,6 +71,13 @@ namespace NeverseenCoop
         }
     }
 
+    /// <summary>Everything that costs gold goes through this button.</summary>
+    [HarmonyPatch(typeof(ButtonBuy), "TryBuy")]
+    static class ButtonBuy_TryBuy
+    {
+        static bool Prefix(ButtonBuy __instance) { return Votes.MayBuy(__instance.Price); }
+    }
+
     [HarmonyPatch(typeof(Resource), "Increase")]
     internal static class IncreasePatch
     {

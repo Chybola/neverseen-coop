@@ -82,6 +82,7 @@ namespace NeverseenCoop
         {
             giftFor = to;
             giftFromCard = fromCard;
+            gearPage = 0;
             page = Page.Gifts;
         }
 
@@ -310,7 +311,7 @@ namespace NeverseenCoop
 
         private static string SettingsState()
         {
-            return Txt.Mode + Rules.Health + "/" + Rules.Power + Rules.Mine + Plugin.LookForUpdates + Plugin.AutoAccept
+            return Txt.Mode + Rules.AskSpending + Rules.Health + "/" + Rules.Power + Rules.Mine + Plugin.LookForUpdates + Plugin.AutoAccept
                 + Plugin.ShowFaces + Plugin.ShowBubbles + Plugin.ShowGoals + Plugin.Sounds + Plugin.Flash;
         }
 
@@ -361,7 +362,8 @@ namespace NeverseenCoop
                 Do(delegate { Rules.Set(Plugin.NormalHealth, Plugin.NormalPower); }));
             if (!Rules.Mine) normal.Off();
 
-            w.Body.Heading(Txt.T("ZAPROSZENIA", "INVITATIONS"), 10f);
+            w.Body.Heading(Txt.T("DRUŻYNA", "PARTY"), 10f);
+            Switch(w, "Vote", Txt.T("Głosowanie nad dużymi wydatkami", "Vote on big purchases"), Rules.AskSpending, v => Rules.AskSpending = v, Rules.Mine);
             Switch(w, "Accept", Txt.T("Dołączaj do walk bez pytania", "Join fights without asking"), Plugin.AutoAccept, v => Plugin.AutoAccept = v);
         }
 
@@ -374,14 +376,15 @@ namespace NeverseenCoop
             Switch(w, "Flash", Txt.T("Miganie na pasku zadań", "Blinking in the task bar"), Plugin.Flash, v => Plugin.Flash = v);
         }
 
-        private static void Switch(UiWindow w, string id, string text, bool on, Action<bool> set)
+        private static void Switch(UiWindow w, string id, string text, bool on, Action<bool> set, bool mine = true)
         {
             RectTransform row = w.Body.Row(80f, 8f);
             Ui.Picture(row, "Slot", Color.white);
             Ui.Write(Ui.Node(row, "Name", 28f, 0f, 520f, 78f), text, 30, Ui.Pale, Ui.Look.Bold, TextAnchor.MiddleLeft);
             RectTransform button = RightEnd(row, 176f, 62f);
             button.name = "Switch " + id;
-            Ui.Button(button, on ? Txt.T("TAK", "YES") : Txt.T("NIE", "NO"), on ? "TabMiddleSelected" : "TabMiddle", 32, Do(delegate { set(!on); }));
+            UiButton b = Ui.Button(button, on ? Txt.T("TAK", "YES") : Txt.T("NIE", "NO"), on ? "TabMiddleSelected" : "TabMiddle", 32, Do(delegate { set(!on); }));
+            if (!mine) b.Off();
         }
     }
 }

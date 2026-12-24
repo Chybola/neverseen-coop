@@ -14,6 +14,7 @@ namespace NeverseenCoop
         More = 12, Race, Text, // Unknown to version 2.0, which skips them.
         Card, Goals, Mark, Extra, Level, // And these to everything before 3.0.
         WorldRequest = 20, WorldFull, WorldDelta, MoneyDelta, MoneyTotal,
+        Gear = 25, Vote, Live, Cup, // Unknown to everything before 4.0.
         Invite = 40, InviteCancel, Join, Decline, Start, Ready, Leave, Return,
         Wave = 60, WaveReady, Turn, TurnDone, Priority, Act, ActEnd, Stance,
         Hit, Hp, HpSync, Heal, Die, StatusAdd, StatusTick, StatusClear, Capture,
@@ -306,6 +307,8 @@ namespace NeverseenCoop
             Goals.Reset();
             Marks.Reset();
             Gifts.Reset();
+            Gear.Reset();
+            Votes.Reset();
             Battle.OnSessionClosed();
             WorldSync.Reset();
             Players.Clear();
@@ -487,6 +490,8 @@ namespace NeverseenCoop
             Race.OnPlayerGone(id);
             Battle.OnPlayerGone(id);
             Gifts.OnPlayerGone(id);
+            Gear.OnPlayerGone(id);
+            Votes.OnPlayerGone(id);
             WorldSync.OnPlayerGone(id);
             Players.Remove(id);
             lastHeard.Remove(id);
@@ -671,6 +676,12 @@ namespace NeverseenCoop
                 case Msg.Gift:
                 case Msg.GiftAnswer:
                     Gifts.Handle(type, from, r);
+                    break;
+                case Msg.Gear:
+                    Gear.Handle(from, r);
+                    break;
+                case Msg.Vote:
+                    Votes.Handle(from, r);
                     break;
                 default:
                     if ((byte)type < 40) WorldSync.Handle(type, from, r);

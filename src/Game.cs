@@ -151,15 +151,19 @@ namespace NeverseenCoop
             File.Delete(fresh);
         }
 
-        /// <summary>What is in a single-player slot, or nothing. The game would write such a file again just to read it, so only a copy is opened.</summary>
-        public static string ReadSolo(int slot)
+        public static string ReadSolo(int slot) { return solo == null ? "" : ReadCopy(solo + slot); }
+
+        public static string ReadCoop(int slot) { return ReadCopy(Path.Combine(CoopFolder, "slot") + slot); }
+
+        /// <summary>What is in a save, or nothing. The game would write such a file again just to read it, so only a copy is opened.</summary>
+        private static string ReadCopy(string save)
         {
-            if (solo == null || !File.Exists(solo + slot)) return "";
+            if (!File.Exists(save)) return "";
             Directory.CreateDirectory(CoopFolder);
             string copy = Path.Combine(CoopFolder, "reading");
             try
             {
-                File.Copy(solo + slot, copy, true);
+                File.Copy(save, copy, true);
                 if (new FileInfo(copy).Length == 0) return "";
                 string data = File.ReadAllText(copy);
                 if (data.StartsWith("{\"")) return data;
@@ -167,6 +171,22 @@ namespace NeverseenCoop
                 return File.ReadAllText(copy);
             }
             finally { File.Delete(copy); }
+        }
+
+        /// <summary>Puts a hero into a single-player slot, but only into an empty one.</summary>
+        public static bool PutSolo(int slot, string data)
+        {
+            if (solo == null || ReadSolo(slot).Length > 0) return false;
+            string fresh = Path.Combine(CoopFolder, "writing");
+            try
+            {
+                File.WriteAllText(fresh, data);
+                EncryptionSystem.EncryptFile(fresh);
+                if (ReadCopy(fresh) != data) return false;
+                File.Copy(fresh, solo + slot, true);
+                return true;
+            }
+            finally { File.Delete(fresh); }
         }
 
         public static bool Readable(int slot)

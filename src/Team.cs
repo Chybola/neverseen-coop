@@ -19,7 +19,7 @@ namespace NeverseenCoop
     public static class Feats
     {
         public const int Tiers = 3;
-        private const string Key = "coopFeats";
+        public const string Key = "coopFeats";
         private const float AwayAfter = 180f;
 
         public static readonly int Count = Enum.GetValues(typeof(Feat)).Length;
@@ -281,12 +281,8 @@ namespace NeverseenCoop
             Ui.Play("Rewards1");
             if (!Game.InWorld) return;
             Feats.Add(Feat.Goals);
-            XpHero xp = Game.Save.xpHero;
-            xp.Increase(Mathf.Ceil(xp.Needed * PartOfLevel / xp.increaseCoef)); // The same part of a level for everybody, whatever their home is worth.
-            if (!Session.IsHost) return;
-            StagesState stages = Game.Save.stagesState;
-            MoneySettings prices = Game.Resolve<MoneySettings>();
-            if (prices != null) Game.Save.money.Increase(prices.BattleWon.Get(stages.TotalCombatCompleted, stages.stagesData.TotalNbCombat));
+            Prizes.Experience(PartOfLevel);
+            if (Session.IsHost) Prizes.Gold(1f);
         }
 
         /// <summary>The host puts a new goal into every empty place.</summary>
