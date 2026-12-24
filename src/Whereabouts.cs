@@ -50,10 +50,11 @@ namespace NeverseenCoop
             }
             untold = false;
             me.Version = Plugin.Version;
+            me.Features = Plugin.Features;
             me.Spot = spot;
             me.Training = training;
             me.Combo = combo;
-            Session.Send(Msg.More, Session.All, w => { w.Write(me.Version); w.Write(me.Spot); w.Write((sbyte)me.Training); w.Write(me.Combo); });
+            Session.Send(Msg.More, Session.All, w => { w.Write(me.Version); w.Write(me.Spot); w.Write((sbyte)me.Training); w.Write(me.Combo); w.Write(me.Features); });
         }
 
         public static MainTraining Camp
@@ -89,6 +90,7 @@ namespace NeverseenCoop
             p.Spot = r.ReadString();
             p.Training = r.ReadSByte();
             p.Combo = r.ReadInt32();
+            p.Features = Session.HasMore(r) ? r.ReadByte() : (byte)0;
             if (p.Training >= Records.Trainings.Length) p.Training = -1;
         }
 

@@ -14,7 +14,7 @@ namespace NeverseenCoop
         More = 12, Race, Text, // Unknown to version 2.0, which skips them.
         Card, Goals, Mark, Extra, Level, // And these to everything before 3.0.
         WorldRequest = 20, WorldFull, WorldDelta, MoneyDelta, MoneyTotal,
-        Gear = 25, Vote, Live, Cup, // Unknown to everything before 4.0.
+        Gear = 25, Vote, Live, Cup, // Unknown to everything with less than 4 features.
         Invite = 40, InviteCancel, Join, Decline, Start, Ready, Leave, Return,
         Wave = 60, WaveReady, Turn, TurnDone, Priority, Act, ActEnd, Stance,
         Hit, Hp, HpSync, Heal, Die, StatusAdd, StatusTick, StatusClear, Capture,
@@ -41,6 +41,8 @@ namespace NeverseenCoop
 
         // Told by Msg.More, so friends with version 2.0 leave these empty.
         public string Version = "", Spot = "";
+        /// <summary>What the mod over there can do, see Plugin.Features. 0 when it does not tell.</summary>
+        public byte Features;
         /// <summary>The training that is going on, as an index into Records.Trainings, or -1.</summary>
         public int Training = -1;
         public int Combo;
@@ -59,9 +61,10 @@ namespace NeverseenCoop
         /// <summary>Changes with everything that can be seen of the hero.</summary>
         public int Look { get; private set; }
 
-        /// <summary>This player's mod is at least this version, for example 3.</summary>
+        /// <summary>This player's mod has at least these features, see Plugin.Features. Older ones only tell their version, and there it was the first number.</summary>
         public bool Knows(int version)
         {
+            if (Features > 0) return Features >= version;
             int dot = Version.IndexOf('.'), major;
             return int.TryParse(dot < 0 ? Version : Version.Substring(0, dot), out major) && major >= version;
         }

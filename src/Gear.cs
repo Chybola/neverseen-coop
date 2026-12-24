@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace NeverseenCoop
 {
-    /// <summary>Handing over a piece of equipment. Like a gift, it comes back when the other side cannot take it. Needs version 4.0 on both sides.</summary>
+    /// <summary>Handing over a piece of equipment. Like a gift, it comes back when the other side cannot take it. Needs 4 features on both sides.</summary>
     public static class Gear
     {
         private class Parcel { public int Number; public byte To; public string Name, Id; public int Level, Rarity; }

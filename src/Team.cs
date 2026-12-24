@@ -10,7 +10,7 @@ using system;
 namespace NeverseenCoop
 {
     /// <summary>What a hero has done together with others. The order is the order in messages and must stay.</summary>
-    public enum Feat { Wins, Kills, Champions, Dangerous, Combo, Evades, Raises, Duels, Races, Fish, Goals, /* since 4.0: */ Bosses, Cups, Days, Endless }
+    public enum Feat { Wins, Kills, Champions, Dangerous, Combo, Evades, Raises, Duels, Races, Fish, Goals, /* since 4 features: */ Bosses, Cups, Days, Endless }
 
     /// <summary>
     /// The deeds of a hero in co-op and the badges for them. They are saved in the hero's own co-op slot,

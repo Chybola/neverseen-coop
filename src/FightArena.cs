@@ -21,7 +21,7 @@ namespace NeverseenCoop
 
         /// <summary>How full the bar of the team strike is. The leader counts.</summary>
         public int Charge { get; private set; }
-        /// <summary>The leader has it from version 4.0 on.</summary>
+        /// <summary>The leader needs 4 features for it.</summary>
         public bool CanStrike
         {
             get

@@ -49,7 +49,7 @@ namespace NeverseenCoop
     /// <summary>What a party can do together: a combo of hits by different heroes, champions among the enemies, and the speed of the fight.</summary>
     public partial class Fight
     {
-        private enum Word : byte { Champion, Speed, /* since 4.0: */ Charge, WantStrike, Strike, Boss }
+        private enum Word : byte { Champion, Speed, /* since 4 features: */ Charge, WantStrike, Strike, Boss }
 
         private const float PerStep = 0.05f, MostExtra = 0.3f, ChampionHealth = 1.7f, ChampionPower = 1.35f, ChampionSize = 1.18f;
         private const int ComboGoal = 5;

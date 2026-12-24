@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 4.0.0
+NEVERSEEN CO-OP 3.0.0
 Mod do wspólnej gry w Swords & Souls: Neverseen (Windows, wersja ze Steama)
 
 
@@ -12,8 +12,8 @@ INSTALACJA
 4. Uruchom grę normalnie przez Steam. Pierwszy start trwa trochę dłużej.
 5. Na ekranie tytułowym pojawi się przycisk "GRAJ RAZEM (CO-OP)".
 
-Każdy gracz musi mieć grę i moda. Wersja 4.0 zagra też z 2.0, 2.1 i 3.0,
-ale nowości działają tylko między graczami, którzy mają 4.0.
+Każdy gracz musi mieć grę i moda. Wersja 3.0 zagra też z 2.0 i 2.1,
+ale nowości działają tylko między graczami, którzy mają 3.0.
 Z 1.x się nie połączy.
 Przy zmianie starszej wersji na nową zamień wszystkie pliki.
 

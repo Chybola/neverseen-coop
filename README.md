@@ -66,7 +66,7 @@ Everyone makes their own hero. Gold, home, camp, town and map progress are share
 4. Extract everything from the zip into that folder, next to `Swords & Souls Neverseen.exe`.
 5. Start the game through Steam. The title screen has a new **PLAY TOGETHER (CO-OP)** button.
 
-Every player needs the game and the mod. Version 4.0 also plays together with 2.0, 2.1 and 3.0, but the new features need 4.0 on both sides. It does not play together with 1.x. For LAN games, allow the game in Windows Firewall (TCP 26950, UDP 26951).
+Every player needs the game and the mod. Version 3.0 also plays together with 2.0 and 2.1, but the new features need 3.0 on both sides. It does not play together with 1.x. For LAN games, allow the game in Windows Firewall (TCP 26950, UDP 26951).
 
 To uninstall, delete `BepInEx`, `winhttp.dll`, `doorstop_config.ini` and the mod's text files from the game folder.
 
@@ -140,9 +140,7 @@ Nieoficjalny mod co-op do **Swords & Souls: Neverseen** (Windows, wersja ze Stea
 
 Każdy tworzy własnego bohatera. Złoto, dom, obóz, miasteczko i postęp na mapie są wspólne. Możecie być w różnych miejscach na wyspie i spotykać się na walkach.
 
-**Nowości w 4.0:** boss drużynowy, supercios całej drużyny, utrudnienia za lepsze łupy, walki 2 na 2, turniej, oglądanie walki kolegi na żywo, przenoszenie postaci między solo i co-opem w obie strony, dawanie ekwipunku, głosowanie nad dużymi wydatkami, wyzwanie dnia, emotki, tytuły za odznaki i rekordy w walkach bez końca.
-
-**Nowości w 3.0:** trudność walki do wyboru (z lepszymi łupami), herszci, combo drużyny, szybsze walki (x1,5 i x2), wskazywanie miejsc i wrogów środkowym przyciskiem myszy, dymki z wiadomościami, cele drużyny, odznaki i karty bohaterów, zawody wędkarskie, premia za wspólny trening, dziennik, więcej ustawień i lżejszy mod.
+**Nowości w 3.0:** boss drużynowy, supercios całej drużyny, utrudnienia za lepsze łupy, walki 2 na 2, turniej, oglądanie walki kolegi na żywo, przenoszenie postaci między solo i co-opem w obie strony, dawanie ekwipunku, głosowanie nad dużymi wydatkami, wyzwanie dnia, emotki, tytuły za odznaki i rekordy w walkach bez końca. A także: trudność walki do wyboru (z lepszymi łupami), herszci, combo drużyny, szybsze walki (x1,5 i x2), wskazywanie miejsc i wrogów środkowym przyciskiem myszy, dymki z wiadomościami, cele drużyny, odznaki i karty bohaterów, zawody wędkarskie, premia za wspólny trening, dziennik, więcej ustawień i lżejszy mod.
 
 > **Wczesna wersja.** Sprawdzona na najwyżej czterech kopiach gry na jednym komputerze. Prawdziwe zaproszenie Steam między dwoma kontami i gra w 3–4 osoby nie były jeszcze sprawdzone.
 
@@ -154,4 +152,4 @@ Każdy tworzy własnego bohatera. Złoto, dom, obóz, miasteczko i postęp na ma
 4. Wypakuj całą zawartość zipa do tego folderu, obok `Swords & Souls Neverseen.exe`.
 5. Włącz grę przez Steam. W menu głównym pojawi się przycisk **GRAJ RAZEM (CO-OP)**.
 
-Każdy gracz potrzebuje gry i moda. Wersja 4.0 zagra też z 2.0, 2.1 i 3.0, ale nowości działają tylko między graczami, którzy mają 4.0. Z 1.x się nie połączy. Przy starcie mod pyta GitHub o numer najnowszej wersji, wyłączysz to w **F6 > USTAWIENIA**. Dokładna instrukcja: [INSTRUKCJA CO-OP.txt](INSTRUKCJA%20CO-OP.txt).
+Każdy gracz potrzebuje gry i moda. Wersja 3.0 zagra też z 2.0 i 2.1, ale nowości działają tylko między graczami, którzy mają 3.0. Z 1.x się nie połączy. Przy starcie mod pyta GitHub o numer najnowszej wersji, wyłączysz to w **F6 > USTAWIENIA**. Dokładna instrukcja: [INSTRUKCJA CO-OP.txt](INSTRUKCJA%20CO-OP.txt).

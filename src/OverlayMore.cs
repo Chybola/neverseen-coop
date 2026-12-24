@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace NeverseenCoop
 {
-    /// <summary>The windows that came with version 4.0.</summary>
+    /// <summary>The windows that came with version 3.0.</summary>
     public static partial class Overlay
     {
         private const int GearOnPage = 6;
@@ -23,7 +23,7 @@ namespace NeverseenCoop
             bool can = Session.Get(to).Knows(4);
             int pages = Mathf.Max(1, (spare.Count + GearOnPage - 1) / GearOnPage);
             gearPage = Mathf.Clamp(gearPage, 0, pages - 1);
-            if (!can) w.Body.Text(Session.NameOf(to) + Txt.T(" potrzebuje do tego wersji 4.0 moda.", " needs version 4.0 of the mod for this."), 27, Warning, Ui.Look.Plain, TextAnchor.MiddleCenter, 14f);
+            if (!can) w.Body.Text(Session.NameOf(to) + Txt.T(" potrzebuje do tego najnowszej wersji moda.", " needs the newest version of the mod for this."), 27, Warning, Ui.Look.Plain, TextAnchor.MiddleCenter, 14f);
             else if (spare.Count == 0) w.Body.Text(Txt.T("Nie masz nic wolnego. Tego, co nosisz, nie można oddać.", "You have nothing to spare. What you wear cannot be given away."), 27, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 14f);
             for (int i = gearPage * GearOnPage; can && i < spare.Count && i < (gearPage + 1) * GearOnPage; i++)
             {

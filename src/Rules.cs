@@ -16,7 +16,7 @@ namespace NeverseenCoop
         public static float Health { get { return !Mine && fromHost ? hostHealth : Plugin.EnemyHealth; } }
         public static float Power { get { return !Mine && fromHost ? hostPower : Plugin.EnemyPower; } }
 
-        /// <summary>A host with a version before 4.0 does not tell, and then there are no votes.</summary>
+        /// <summary>A host with less than 4 features does not tell, and then there are no votes.</summary>
         public static bool AskSpending
         {
             get { return Mine ? Plugin.AskSpending : hostAsks; }

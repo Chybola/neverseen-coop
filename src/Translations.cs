@@ -398,7 +398,7 @@ namespace NeverseenCoop
             " invites you to the team boss!", " lädt dich zum Teamboss ein!", " t'invite à affronter le boss d'équipe !", " te invita al jefe de equipo!", " зовёт тебя на командного босса!", "邀请你挑战团队首领！",
             " is in your solo game now. You will see that hero when you leave co-op.", " ist jetzt in deinem Solospiel. Du siehst den Helden, wenn du den Koop verlässt.", " est maintenant dans ta partie solo. Tu verras ce héros en quittant le coop.", " ya está en tu partida en solitario. Verás a ese héroe al salir del cooperativo.", " теперь в одиночной игре. Ты увидишь этого героя, когда выйдешь из кооператива.", "已在你的单人游戏中。离开合作模式后就能看到该英雄。",
             " is not fighting any more", " kämpft nicht mehr", " ne se bat plus", " ya no está luchando", " больше не сражается", "已不在战斗中",
-            " needs version 4.0 of the mod for this.", " braucht dafür Version 4.0 der Mod.", " a besoin de la version 4.0 du mod pour cela.", " necesita la versión 4.0 del mod para esto.", " нужна версия мода 4.0 для этого.", "需要 4.0 版模组才能这样做。",
+            " needs the newest version of the mod for this.", " braucht dafür die neueste Version der Mod.", " a besoin de la dernière version du mod pour cela.", " necesita la última versión del mod para esto.", " нужна последняя версия мода для этого.", "需要最新版模组才能这样做。",
             " wants to spend a lot of gold: ", " will viel Gold ausgeben: ", " veut dépenser beaucoup d'or : ", " quiere gastar mucho oro: ", " хочет потратить много золота: ", "想花一大笔金币：",
             "(now)", "(läuft)", "(en cours)", "(ahora)", "(идёт)", "（进行中）",
             "2 AGAINST 2", "2 GEGEN 2", "2 CONTRE 2", "2 CONTRA 2", "2 НА 2", "2 对 2",

@@ -12,7 +12,7 @@ namespace NeverseenCoop
     public static class Lobby
     {
         public enum Answer { Waiting, Joined, Declined }
-        /// <summary>A stage together, a duel, or the way back into a fight that is still running. Since 4.0 also a team boss and a duel of two teams.</summary>
+        /// <summary>A stage together, a duel, or the way back into a fight that is still running. Since 4 features also a team boss and a duel of two teams.</summary>
         public enum Kind : byte { Stage, Duel, Back, Boss, Teams }
 
         public class Invitation
@@ -43,7 +43,7 @@ namespace NeverseenCoop
         /// <summary>Not in a duel, and not while somebody with an older version may come along: they would see weaker enemies than we do.</summary>
         public static bool CanChooseDanger { get { return !Challenging && AllKnow(3); } }
 
-        /// <summary>The chosen ones of the enum Twist, which came with version 4.0.</summary>
+        /// <summary>The chosen ones of the enum Twist, which came with 4 features.</summary>
         public static int Twists { get { return CanChooseTwists ? twists : 0; } }
         public static bool CanChooseTwists { get { return !Challenging && AllKnow(4); } }
 

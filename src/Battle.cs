@@ -31,7 +31,7 @@ namespace NeverseenCoop
         public bool Returning;
         /// <summary>See the class of the same name. Versions before 3.0 do not know it and are never asked to such a fight.</summary>
         public int Danger;
-        // Versions before 4.0 do not know the rest and are never asked to a fight that needs it.
+        // Mods with less than 4 features do not know the rest and are never asked to a fight that needs it.
         public Mode Mode;
         /// <summary>The chosen ones of the enum Twist.</summary>
         public int Twists;
