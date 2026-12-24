@@ -431,7 +431,7 @@ namespace NeverseenCoop
             "FAST ENEMIES", "SCHNELLE GEGNER", "ENNEMIS RAPIDES", "ENEMIGOS RÁPIDOS", "БЫСТРЫЕ ВРАГИ", "敌人加速",
             "FROM CO-OP TO SOLO", "VOM KOOP INS SOLO", "DU COOP AU SOLO", "DEL COOP AL SOLO", "ИЗ КООПА В СОЛО", "从合作到单人",
             "FROM SOLO TO CO-OP", "VOM SOLO IN DEN KOOP", "DU SOLO AU COOP", "DEL SOLO AL COOP", "ИЗ СОЛО В КООП", "从单人到合作",
-            "Farthest in Endless", "Am weitesten im Endlosmodus", "Le plus loin en mode sans fin", "Más lejos en modo infinito", "Дальше всех в бесконечном", "无尽模式最远",
+            "Farthest in Endless", "Rekord im Endlosmodus", "Record du mode sans fin", "Más lejos en modo infinito", "Рекорд в бесконечном", "无尽模式最远",
             "Fearless", "Furchtlos", "Intrépide", "Sin miedo", "Бесстрашный", "无畏者",
             "For 3 or 4 players, everybody fights everybody. The winner gets half a level, and all of you gold and experience.", "Für 3 oder 4 Spieler, jeder kämpft gegen jeden. Der Sieger bekommt ein halbes Level, alle bekommen Gold und Erfahrung.", "Pour 3 ou 4 joueurs, tous contre tous. Le vainqueur gagne un demi-niveau, et vous tous de l'or et de l'expérience.", "Para 3 o 4 jugadores, todos contra todos. El ganador recibe medio nivel, y todos oro y experiencia.", "Для 3 или 4 игроков, каждый с каждым. Победитель получает пол-уровня, а все вместе золото и опыт.", "适合 3 或 4 名玩家，每人互相对战。胜者获得半级经验，所有人都有金币和经验。",
             "Golden Fish", "Goldfisch", "Poisson d'or", "Pez dorado", "Золотая рыбка", "金鱼",
