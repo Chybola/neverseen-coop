@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 2.0.0
+NEVERSEEN CO-OP 2.1.0
 Mod do wspólnej gry w Swords & Souls: Neverseen (Windows, wersja ze Steama)
 
 
@@ -12,7 +12,8 @@ INSTALACJA
 4. Uruchom grę normalnie przez Steam. Pierwszy start trwa trochę dłużej.
 5. Na ekranie tytułowym pojawi się przycisk "GRAJ RAZEM (CO-OP)".
 
-Każdy gracz musi mieć grę i tę samą wersję moda. Wersja 2.0 nie połączy się z 1.x.
+Każdy gracz musi mieć grę i moda. Wersja 2.1 zagra też z 2.0, ale nowości mają
+tylko gracze z 2.1. Z 1.x się nie połączy.
 Przy zmianie starszej wersji na nową zamień wszystkie pliki.
 
 
@@ -48,14 +49,20 @@ W WALCE
 - Gdy kolega padnie, Y go podnosi. Każdy może to zrobić raz na walkę
   i traci na to swoją turę.
 - Po walce widać, kto zadał najwięcej obrażeń i kto pokonał najwięcej wrogów.
-- Zerwało połączenie albo gra się zamknęła? Połącz się jeszcze raz.
-  Jeśli walka nadal trwa, Y wraca do niej.
+- Zerwało połączenie? Gra przez minutę sama próbuje połączyć się ponownie.
+  Jeśli walka nadal trwa, Y wraca do niej. Tak samo po zamknięciu gry,
+  gdy dołączysz jeszcze raz.
 
 
 RAZEM NA WYSPIE
 
-- F5 otwiera szybkie wiadomości, na przykład "Chodź na walkę!".
-  Wybierz myszką albo klawiszem od 1 do 8.
+- F5 otwiera czat. Naciśnij Enter, napisz i wyślij Enterem. Gotowy tekst,
+  na przykład "Chodź na walkę!", wybierz myszką albo klawiszem od 1 do 8.
+- Twarze kolegów pokazują, w którym są budynku i gdzie stoją na mapie.
+- WYŚCIG w obozie treningowym: wszyscy robią ten sam trening przez 60 sekund,
+  wygrywa najdłuższe combo.
+- Kto jest słabszy od najwyższego bohatera w drużynie, dostaje więcej
+  doświadczenia: 10% za każdy poziom różnicy, najwyżej 200%.
 - F6 > PREZENT: daj koledze miksturę, koniczynę, kupon albo jedzenie dla zwierzaka.
   Broni i pancerza nie da się przekazać.
 - F6 > POJEDYNEK: walka 1 na 1, bez mikstur. Nie ma stawki, bo złoto jest wspólne.
@@ -72,8 +79,9 @@ Wyłączysz to w F6 > USTAWIENIA.
 
 JĘZYK
 
-Na polskim Windowsie mod jest po polsku, na każdym innym po angielsku.
-Możesz to zmienić: naciśnij F6 i otwórz USTAWIENIA.
+Na polskim Windowsie mod jest po polsku, na każdym innym w języku gry.
+Możesz to zmienić: naciśnij F6 i otwórz USTAWIENIA. Niemiecki, francuski,
+hiszpański, rosyjski i chiński to tłumaczenia maszynowe.
 
 
 ODINSTALOWANIE
@@ -88,7 +96,9 @@ GDY COŚ NIE DZIAŁA
 - "Różne wersje moda": wgrajcie obaj ten sam zip.
 - Gra zamyka się przy starcie, zanim pojawi się menu: to się rzadko zdarza,
   po prostu włącz ją jeszcze raz.
-- Inny problem: prześlij plik BepInEx\LogOutput.log z folderu gry.
+- Inny problem: F6 > USTAWIENIA > ZGŁOŚ BŁĄD pokazuje plik z zapisem tej gry
+  i otwiera stronę zgłoszeń. Dołącz tam ten plik. Nic nie wysyła się samo.
+  Zapisy z 5 ostatnich gier są w BepInEx\NeverseenCoop-logs.
 
 
 To nieoficjalny mod fanowski. Nie zrobiło go ani nie wspiera SoulGame.

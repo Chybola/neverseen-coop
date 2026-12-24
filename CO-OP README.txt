@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 2.0.0
+NEVERSEEN CO-OP 2.1.0
 Co-op mod for Swords & Souls: Neverseen (Windows, Steam version)
 
 
@@ -13,8 +13,9 @@ INSTALLATION
 4. Start the game through Steam as usual. The first start takes a bit longer.
 5. The title screen now has a "PLAY TOGETHER (CO-OP)" button.
 
-Every player needs the game and the same version of the mod. Version 2.0 does
-not play together with 1.x. When you update, replace all files.
+Every player needs the game and the mod. Version 2.1 also plays together with
+2.0, but only players with 2.1 have the new features. It does not play together
+with 1.x. When you update, replace all files.
 
 
 PLAYING THROUGH STEAM
@@ -50,14 +51,21 @@ IN A FIGHT
   fight, and it takes their turn.
 - After a fight you see who dealt the most damage and who defeated the most
   enemies.
-- Lost the connection, or the game closed? Connect again. If the fight is
-  still going on, Y takes you back into it.
+- Lost the connection? The game tries to connect again for a minute.
+  If the fight is still going on, Y takes you back into it. The same works
+  after the game closed, once you have joined again.
 
 
 TOGETHER ON THE ISLAND
 
-- F5 opens the quick messages, such as "Come and fight!".
-  Click one or press a key from 1 to 8.
+- F5 opens the chat. Press Enter, write, and Enter sends it. For a ready
+  message such as "Come and fight!" click it or press a key from 1 to 8.
+- Faces of your friends show which building they are in, and where they are
+  on the map.
+- RACE in the training camp: everybody does the same training for 60 seconds,
+  and the longest combo wins.
+- Whoever is behind the strongest hero of the party gets more experience:
+  10% for every level, up to 200%.
 - F6 > GIFT: give a friend a potion, clover, coupon or pet food.
   Weapons and armour cannot be handed over.
 - F6 > DUEL: one against one, without potions. Nothing is at stake, because
@@ -74,8 +82,9 @@ sends nothing about you. You can switch this off in F6 > SETTINGS.
 
 LANGUAGE
 
-The mod is in Polish on a Polish Windows and in English everywhere else.
-To choose it yourself, press F6 and open SETTINGS.
+The mod follows the language of the game, and speaks Polish on a Polish
+Windows. To choose it yourself, press F6 and open SETTINGS. German, French,
+Spanish, Russian and Chinese are machine translations.
 
 
 UNINSTALLING
@@ -91,7 +100,9 @@ IF SOMETHING DOES NOT WORK
 - "Mod versions differ": use the same zip on both computers.
 - The game closes while starting, before the menu appears: this happens
   rarely, just start it again.
-- Anything else: send the file BepInEx\LogOutput.log from the game folder.
+- Anything else: F6 > SETTINGS > REPORT A PROBLEM shows the log file of this
+  game and opens the page for reports. Add the file there. Nothing is sent by
+  itself. The last 5 logs are in BepInEx\NeverseenCoop-logs.
 
 
 This is an unofficial fan mod. It is not made or supported by SoulGame.

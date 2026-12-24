@@ -130,13 +130,14 @@ namespace NeverseenCoop
             name = null;
             ScenesId to = p.Scene;
             if (to == ScenesId.Town) return null; // Around the corner; the list on the right says so.
+            if (to == ScenesId.Fishing) to = ScenesId.Map;
             if (to == ScenesId.Combat) to = p.Spot == "Town" ? ScenesId.None : ScenesId.Map; // Endless fights start from the boat.
             if (to.ToString().StartsWith("Museum")) to = ScenesId.Museum;
             if (town == null) town = UnityEngine.Object.FindObjectOfType<MainTown>();
             if (town == null || town.buildings == null) return null;
             foreach (ButtonBuilding b in town.buildings)
             {
-                if (b.TargetScene != to || !b.enabled || !b.gameObject.activeInHierarchy) continue;
+                if (b.TargetScene != to || !b.gameObject.activeInHierarchy) continue;
                 name = b.name;
                 SpriteRenderer house = b.building;
                 return () => house == null ? Vector3.zero : new Vector3(house.bounds.center.x, Mathf.Lerp(house.bounds.center.y, house.bounds.max.y, 0.35f), 0f);

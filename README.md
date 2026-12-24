@@ -23,15 +23,18 @@ Everyone makes their own hero. Gold, home, camp, town and map progress are share
 - Someone picks a fight, the others get an invitation: **Y** joins, **N** declines.
 - Enemies get stronger with every extra player in the fight. The host can change how much.
 - **Help a fallen friend up** (Y): once per fight, instead of your turn.
-- **Come back into a running fight** after you lost the connection or the game closed.
+- **Reconnects by itself** for a minute when the connection breaks, and takes you back into a fight that is still running.
 - After a fight you see who dealt the most damage and defeated the most enemies.
 - **Duels** between two players, without potions and with nothing at stake but the win.
-- **Quick messages** (F5), such as "Come and fight!". Everyone reads them in their own language.
+- **Chat** (F5): write a message, or pick a ready one such as "Come and fight!" that everyone reads in their own language.
+- **Friends on the island**: their faces show which building they are in, and where they are on the map.
+- **Training races**: the same training for 60 seconds, the longest combo wins.
+- **Catching up**: whoever is behind the strongest hero of the party gets 10% more experience per level, up to 200%.
 - **Gifts**: hand over potions, clovers, coupons and pet food from your backpack.
 - **Training records** of the whole party, and a note when somebody beats yours.
 - **F6** opens the co-op menu, with the settings for language and enemy strength.
 - Co-op uses separate saves. Your solo saves stay untouched.
-- Polish on a Polish Windows, English everywhere else.
+- In English, German, French, Spanish, Russian, Chinese and Polish. By itself the mod follows the language of the game, and speaks Polish on a Polish Windows. All languages except English and Polish are machine translations, corrections are welcome.
 
 ## Installation
 
@@ -41,7 +44,7 @@ Everyone makes their own hero. Gold, home, camp, town and map progress are share
 4. Extract everything from the zip into that folder, next to `Swords & Souls Neverseen.exe`.
 5. Start the game through Steam. The title screen has a new **PLAY TOGETHER (CO-OP)** button.
 
-Every player needs the game and the same version of the mod: 2.0 does not play together with 1.x. For LAN games, allow the game in Windows Firewall (TCP 26950, UDP 26951).
+Every player needs the game and the mod. Version 2.1 also plays together with 2.0, but only players with 2.1 have the new features. It does not play together with 1.x. For LAN games, allow the game in Windows Firewall (TCP 26950, UDP 26951).
 
 To uninstall, delete `BepInEx`, `winhttp.dll`, `doorstop_config.ini` and the mod's text files from the game folder.
 
@@ -53,11 +56,11 @@ Everything is also in `BepInEx\config\neverseen.coop.cfg`, which appears after t
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Jezyk` | `auto` | Language: `auto`, `pl` or `en` |
+| `Jezyk` | `auto` | Language: `auto`, `en`, `de`, `fr`, `es`, `ru`, `zh` or `pl` |
 | `ZycieWrogowNaGracza` | `100` | Extra enemy health per additional player, in percent |
-| `SilaWrogowNaGracza` | `20` | Extra enemy damage per additional player, in percent |
+| `SilaWrogowNaGracza` | `75` | Extra enemy damage per additional player, in percent |
 | `MenuKey` | `F6` | Key that opens the co-op menu |
-| `MessageKey` | `F5` | Key that opens the quick messages |
+| `MessageKey` | `F5` | Key that opens the chat |
 | `LookForUpdates` | `true` | Look for a newer version when the game starts |
 | `Port` | `26950` | TCP port for LAN games |
 
@@ -68,7 +71,7 @@ When the game starts, the mod asks GitHub for the number of the newest version. 
 ## Known problems
 
 - The game rarely closes by itself while starting, before the menu appears. Start it again. The cause is not known.
-- Found something else? Open an issue and attach `BepInEx\LogOutput.log` from the game folder.
+- Found something else? Click **F6 > SETTINGS > REPORT A PROBLEM**. It shows the log file of this game and opens the page for reports. Add the file to your report; nothing is sent by itself. The mod keeps the logs of the last 5 games in `BepInEx\NeverseenCoop-logs`, without your Windows user name and network addresses.
 
 ## Building
 
@@ -94,7 +97,7 @@ Nieoficjalny mod co-op do **Swords & Souls: Neverseen** (Windows, wersja ze Stea
 
 Każdy tworzy własnego bohatera. Złoto, dom, obóz, miasteczko i postęp na mapie są wspólne. Możecie być w różnych miejscach na wyspie i spotykać się na walkach.
 
-**Nowości w 2.0:** podnoszenie poległego kolegi (Y), powrót do trwającej walki po zerwaniu połączenia, podsumowanie walki, pojedynki 1 na 1, szybkie wiadomości (F5), prezenty, rekordy treningów i informacja o nowej wersji moda.
+**Nowości w 2.1:** samo łączenie po zerwaniu połączenia, twarze kolegów nad budynkami i na mapie, pisany czat (F5), wyścigi na treningu, szybsze nadganianie poziomu, trochę trudniejsze walki, pięć nowych języków i przycisk do zgłaszania błędów.
 
 > **Wczesna wersja.** Sprawdzona na dwóch i trzech kopiach gry na jednym komputerze. Prawdziwe zaproszenie Steam między dwoma kontami i gra w 3–4 osoby nie były jeszcze sprawdzone.
 
@@ -106,4 +109,4 @@ Każdy tworzy własnego bohatera. Złoto, dom, obóz, miasteczko i postęp na ma
 4. Wypakuj całą zawartość zipa do tego folderu, obok `Swords & Souls Neverseen.exe`.
 5. Włącz grę przez Steam. W menu głównym pojawi się przycisk **GRAJ RAZEM (CO-OP)**.
 
-Każdy gracz potrzebuje gry i tej samej wersji moda: 2.0 nie połączy się z 1.x. Przy starcie mod pyta GitHub o numer najnowszej wersji, wyłączysz to w **F6 > USTAWIENIA**. Dokładna instrukcja: [INSTRUKCJA CO-OP.txt](INSTRUKCJA%20CO-OP.txt).
+Każdy gracz potrzebuje gry i moda. Wersja 2.1 zagra też z 2.0, ale nowości mają tylko gracze z 2.1. Z 1.x się nie połączy. Przy starcie mod pyta GitHub o numer najnowszej wersji, wyłączysz to w **F6 > USTAWIENIA**. Dokładna instrukcja: [INSTRUKCJA CO-OP.txt](INSTRUKCJA%20CO-OP.txt).

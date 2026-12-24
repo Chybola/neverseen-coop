@@ -15,7 +15,7 @@ namespace NeverseenCoop
     /// <summary>All the windows of the mod: co-op menu, list of players, fight invitations and short notices.</summary>
     public static class Overlay
     {
-        private class Note { public string Text; public bool Error, Shown; public float Until; }
+        private class Note { public string Text; public bool Error, Shown, IsChat; public float Until; }
 
         /// <summary>What the menu shows.</summary>
         private enum Page { Main, Settings, Gifts, Records, Race }
@@ -94,7 +94,7 @@ namespace NeverseenCoop
             Note same = notes.Find(n => n.Text == text);
             if (same != null) { same.Until = Time.realtimeSinceStartup + seconds; return; }
             if (!isPrivate) Plugin.Log.LogInfo("[" + text + "]");
-            notes.Add(new Note { Text = text, Error = error, Until = Time.realtimeSinceStartup + seconds });
+            notes.Add(new Note { Text = text, Error = error, IsChat = isPrivate, Until = Time.realtimeSinceStartup + seconds });
             if (notes.Count > 4) notes.RemoveAt(0);
             Refresh();
         }
@@ -381,7 +381,7 @@ namespace NeverseenCoop
             UiWindow w = Window(root, 900f, Txt.T("USTAWIENIA", "SETTINGS"), CloseWindow);
             w.Body.Heading(Txt.T("JĘZYK MODA", "LANGUAGE OF THE MOD"), 12f);
             RectTransform[] above = w.Body.Split(4, 66f, 6f), below = w.Body.Split(4, 66f, 24f);
-            LanguageButton(above[0], "auto", Txt.T("AUTOMATYCZNY", "AUTOMATIC"));
+            LanguageButton(above[0], "auto", Txt.T("AUTO", "AUTO"));
             for (int i = 0; i < Txt.Codes.Length; i++) LanguageButton(i < 3 ? above[i + 1] : below[i - 3], Txt.Codes[i], Txt.Names[i]);
 
             w.Body.Heading(Txt.T("SIŁA WROGÓW", "ENEMY STRENGTH"), 10f);
@@ -823,11 +823,11 @@ namespace NeverseenCoop
             }
             bool over = Race.At == Race.Step.Over;
             List<Race.Runner> places = Race.Places();
-            string state = Race.At + "/" + Race.Clock;
+            string state = Race.At + "/" + Race.Clock + Race.CanAsk;
             foreach (Race.Runner r in places) state += "|" + r.Name + r.Best + "/" + r.Now + r.Done;
             race.Show("race runs", state, delegate(RectTransform root)
             {
-                RectTransform box = Ui.Pin(Ui.Node(root, "Race", 0f, 0f, 400f, 78f + places.Count * 44f), 0f, 1f, 24f, -150f);
+                RectTransform box = Ui.Pin(Ui.Node(root, "Race", 0f, 0f, 400f, 78f + places.Count * 44f), 0f, 1f, 24f, Race.CanAsk ? -212f : -150f);
                 Ui.Plate(box);
                 string title = Race.At == Race.Step.Running ? (Race.Clock < 0 ? Txt.T("WYŚCIG", "RACE") : Race.Clock / 60 + ":" + (Race.Clock % 60).ToString("00"))
                     : !over ? Txt.T("CZEKAM NA RESZTĘ", "WAITING FOR THE REST")
@@ -903,8 +903,8 @@ namespace NeverseenCoop
             }
             Ui.Button(HudButton(list, y), Txt.T("MENU CO-OP (", "CO-OP MENU (") + Plugin.MenuKey + ")", "TabMiddle", 24, delegate { IsOpen = true; });
             Ui.Button(HudButton(list, y + 64f), Txt.T("WIADOMOŚĆ (", "MESSAGE (") + Plugin.MessageKey + ")", "TabMiddle", 24, delegate { Saying = !saying; });
-            if (Race.CanAsk)
-                Ui.Button(HudButton(list, y + 128f), Txt.T("WYŚCIG", "RACE"), "TabMiddleSelected", 24, Do(delegate { IsOpen = true; page = Page.Race; }));
+            if (Race.CanAsk) // On the left, because on the right it would lie on a training card.
+                Ui.Button(Ui.Pin(Ui.Node(root, "Race", 0f, 0f, 330f, 58f), 0f, 1f, 24f, -136f), Txt.T("WYŚCIG", "RACE"), "TabMiddleSelected", 24, Do(delegate { IsOpen = true; page = Page.Race; }));
             if (Tutorial.Running)
                 Ui.Button(HudButton(list, y + 128f), Txt.T("POMIŃ SAMOUCZEK", "SKIP THE TUTORIAL"), "TabMiddleSelected", 24, Do(SkipTutorial));
         }
@@ -1029,7 +1029,7 @@ namespace NeverseenCoop
                 if (p.Id != Session.Me && p.Version.Length == 0) deaf += (deaf.Length > 0 ? ", " : "") + Session.NameOf(p.Id);
             phrases.Show("phrases", deaf, delegate(RectTransform root)
             {
-                RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 620f, 100f), 0.5f, 0.5f, 330f, 40f);
+                RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 620f, 100f), 0.5f, 0.5f, 290f, 40f);
                 Ui.Picture(box, "FramePopUp", Color.white);
                 UiColumn c = new UiColumn(box, 54f, 44f, 512f);
                 for (int i = 0; i < Chat.Count; i++)
@@ -1052,7 +1052,7 @@ namespace NeverseenCoop
         private static void BuildHistory(RectTransform root)
         {
             const float Width = 512f, Height = 480f;
-            RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 620f, Height + 90f), 0.5f, 0.5f, -310f, 40f);
+            RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 620f, Height + 90f), 0.5f, 0.5f, -345f, 40f);
             Ui.Picture(box, "FramePopUp", Color.white);
             RectTransform area = Ui.Node(box, "Lines", 54f, 44f, Width, Height);
             if (Chat.Lines.Count == 0)
@@ -1091,16 +1091,21 @@ namespace NeverseenCoop
 
         private static void ShowNotes()
         {
-            if (notes.Count == 0) { messages.Hide(); return; }
-            string state = "";
-            foreach (Note n in notes) state += n.Text + "|";
+            // The chat window has the messages itself, and below the tallest window there is room for one note.
+            List<Note> shown = notes.FindAll(n => !(saying && n.IsChat));
+            bool below = window.Visible || saying && !Battle.On;
+            if (below && shown.Count > 1) shown.RemoveRange(0, shown.Count - 1);
+            if (shown.Count == 0) { messages.Hide(); return; }
+            float x = below ? 372f : 24f;
+            string state = below + "|";
+            foreach (Note n in shown) state += n.Text + "|";
             messages.Show("notes", state, delegate(RectTransform root)
             {
-                float y = 330f; // Above the portrait of the hero.
-                for (int i = notes.Count - 1; i >= 0; i--)
+                float y = below ? 24f : 330f; // Beside or above the portrait of the hero.
+                for (int i = shown.Count - 1; i >= 0; i--)
                 {
-                    Note n = notes[i];
-                    RectTransform box = Ui.Pin(Ui.Node(root, "Note", 0f, 0f, 400f, 70f), 0f, 0f, 24f, y);
+                    Note n = shown[i];
+                    RectTransform box = Ui.Pin(Ui.Node(root, "Note", 0f, 0f, 400f, 70f), 0f, 0f, x, y);
                     Ui.Picture(Ui.Fill(box, "Paper"), "FramePaper", Color.white).raycastTarget = false;
                     RectTransform area = Ui.Fill(box, "Text");
                     area.offsetMin = new Vector2(40f, 4f);
@@ -1111,7 +1116,7 @@ namespace NeverseenCoop
                     if (!n.Shown)
                     {
                         box.anchoredPosition = new Vector2(-box.sizeDelta.x, y);
-                        box.DOAnchorPosX(24f, 0.35f).SetEase(Ease.OutCubic).SetUpdate(true);
+                        box.DOAnchorPosX(x, 0.35f).SetEase(Ease.OutCubic).SetUpdate(true);
                     }
                     n.Shown = true;
                     y += box.sizeDelta.y + 8f;

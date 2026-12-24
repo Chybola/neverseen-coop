@@ -79,7 +79,7 @@ namespace NeverseenCoop
             // settings
             "SETTINGS", "EINSTELLUNGEN", "RÉGLAGES", "AJUSTES", "НАСТРОЙКИ", "设置",
             "LANGUAGE OF THE MOD", "SPRACHE DER MOD", "LANGUE DU MOD", "IDIOMA DEL MOD", "ЯЗЫК МОДА", "模组语言",
-            "AUTOMATIC", "AUTOMATISCH", "AUTOMATIQUE", "AUTOMÁTICO", "АВТО", "自动",
+            "AUTO", "AUTO", "AUTO", "AUTO", "АВТО", "自动",
             "ENEMY STRENGTH", "STÄRKE DER GEGNER", "FORCE DES ENNEMIS", "FUERZA ENEMIGA", "СИЛА ВРАГОВ", "敌人强度",
             "What enemies gain for every extra player in a fight.",
                 "So viel stärker werden Gegner pro weiterem Spieler im Kampf.",
