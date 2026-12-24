@@ -8,7 +8,7 @@ An unofficial co-op mod for **Swords & Souls: Neverseen** (Windows, Steam versio
 
 Everyone makes their own hero. Gold, home, camp, town and map progress are shared. You can be in different places on the island and meet up for fights.
 
-> **Early version.** It was tested with two and three copies of the game on one computer. A real Steam invitation between two accounts, and 3–4 real players, have not been tested yet.
+> **Early version.** It was tested with up to four copies of the game on one computer. A real Steam invitation between two accounts, and 3–4 real players, have not been tested yet.
 
 | | |
 |---|---|
@@ -99,7 +99,7 @@ Każdy tworzy własnego bohatera. Złoto, dom, obóz, miasteczko i postęp na ma
 
 **Nowości w 2.1:** samo łączenie po zerwaniu połączenia, twarze kolegów nad budynkami i na mapie, pisany czat (F5), wyścigi na treningu, szybsze nadganianie poziomu, trochę trudniejsze walki, pięć nowych języków i przycisk do zgłaszania błędów.
 
-> **Wczesna wersja.** Sprawdzona na dwóch i trzech kopiach gry na jednym komputerze. Prawdziwe zaproszenie Steam między dwoma kontami i gra w 3–4 osoby nie były jeszcze sprawdzone.
+> **Wczesna wersja.** Sprawdzona na najwyżej czterech kopiach gry na jednym komputerze. Prawdziwe zaproszenie Steam między dwoma kontami i gra w 3–4 osoby nie były jeszcze sprawdzone.
 
 **Instalacja**
 
