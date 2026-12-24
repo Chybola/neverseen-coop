@@ -151,6 +151,8 @@ namespace NeverseenCoop
             foreach (Fighter f in manager.Allies) all.Add(f);
             int ours = all.Count;
             foreach (FighterEnemy e in manager.Enemies) all.Add(e);
+            foreach (KeyValuePair<Fighter, Known> k in known) // After a defeat they still stand there, but the game has taken them off its list.
+                if (k.Key is FighterEnemy && k.Key != null && k.Key.gameObject.activeInHierarchy && !k.Key.State.Dead && k.Value.Wave == manager.waveNum && !all.Contains(k.Key)) all.Add(k.Key);
             w.Write(CombatManager.IsEndless || manager.stagesState == null ? "" : manager.stagesState.Location);
             w.Write((byte)Mathf.Clamp(manager.waveNum + 1, 1, 255));
             w.Write((byte)Mathf.Clamp(manager.CurrStageData.NbWaves, 1, 255));

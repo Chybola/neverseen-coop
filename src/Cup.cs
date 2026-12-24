@@ -18,7 +18,7 @@ namespace NeverseenCoop
             public string Name = "";
             public bool Gone;
             /// <summary>Only the organiser needs these: can start right away, and when we last saw this player.</summary>
-            public bool Free;
+            public bool Free, Missing;
             public float Seen;
             public int Wins;
             /// <summary>The health that was left after the wins, to tell equals apart.</summary>
@@ -189,7 +189,14 @@ namespace NeverseenCoop
             foreach (Entrant e in Entrants)
             {
                 PlayerInfo p = PlayerOf(e);
-                if (p != null) { e.Seen = now; if (p.Id != e.Id) { e.Id = p.Id; e.Free = false; changed = true; } }
+                if (p != null)
+                {
+                    e.Seen = now;
+                    if (p.Id == e.Id && !e.Missing) continue;
+                    e.Id = p.Id;
+                    e.Free = e.Missing = false; // Back again, and without the table.
+                    changed = true;
+                }
                 else if (!e.Gone && now - e.Seen > ForgetAfter) { e.Gone = true; changed = true; }
             }
             int round = Round;
@@ -312,6 +319,8 @@ namespace NeverseenCoop
         {
             Answers.Remove(id);
             if (Invited && asker == id) Invited = false;
+            Entrant gone = Entrants.Find(e => e.Id == id);
+            if (gone != null) gone.Missing = true;
             if (At != Step.Running || mine || organiser != id) return;
             Overlay.Toast(Txt.T("Turniej przerwany", "The tournament was called off"), false);
             Reset();
