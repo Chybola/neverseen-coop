@@ -18,7 +18,7 @@ namespace NeverseenCoop
         private class Note { public string Text; public bool Error, Shown, IsChat; public float Until; }
 
         /// <summary>What the menu shows.</summary>
-        private enum Page { Main, Settings, Gifts, Records, Race, Card, Goals, Journal }
+        private enum Page { Main, Settings, Gifts, Records, Race, Card, Goals, Journal, Solo }
 
         private const int FriendsOnPage = 5;
 
@@ -297,6 +297,7 @@ namespace NeverseenCoop
             else if (!open || Lobby.Invited != null || Race.Invited) window.Hide(); // An invitation to a fight must not be hidden behind the menu.
             else if (page == Page.Settings)
                 window.Show("settings" + tab, SettingsState(), BuildSettings);
+            else if (Session.Active && page == Page.Solo && OnTitle) window.Show("solo", SoloHeroes.Found.Count + "/" + freeSlot + Session.IsHost, BuildSolo);
             else if (Session.Active && page == Page.Goals) window.Show("goals", Goals.Changes + "/" + Goals.Shown, BuildGoals);
             else if (Session.Active && page == Page.Journal) window.Show("journal", Journal.Total + "", BuildJournal);
             else if (Session.Active && page == Page.Card && Session.Get(cardOf) != null) window.Show("card" + cardOf, CardState(), BuildCard);
@@ -858,6 +859,10 @@ namespace NeverseenCoop
             Ui.Button(button, Session.Active ? Txt.T("DRUŻYNA CO-OP  ", "CO-OP PARTY  ") + Session.Players.Count + "/" + Plugin.MaxPlayers
                 : Txt.T("GRAJ RAZEM (CO-OP)", "PLAY TOGETHER (CO-OP)"), "TabMiddleSelected", 36, delegate { IsOpen = true; });
             if (!Session.Active) return;
+            RectTransform bring = Ui.Pin(Ui.Node(root, "Button", 0f, 0f, 560f, 72f), 0.5f, 1f, 0f, 0f);
+            bring.pivot = new Vector2(0.5f, 0.5f);
+            bring.anchoredPosition = new Vector2(0f, -950f);
+            Ui.Button(bring, Txt.T("WEŹ POSTAĆ Z GRY SOLO", "BRING A HERO FROM SOLO"), "TabMiddleSelected", 30, Do(OpenSolo));
             Ui.Outline(Ui.Write(Ui.Pin(Ui.Node(root, "Hint", 0f, 0f, 1000f, 36f), 0.5f, 1f, 0f, -480f),
                 Txt.T("Wybierz miejsce zapisu i stwórz swojego bohatera", "Pick a save slot and create your hero"), 30, Color.white, Ui.Look.Bold, TextAnchor.MiddleCenter), 2.5f);
         }

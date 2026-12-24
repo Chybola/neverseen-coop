@@ -102,7 +102,8 @@ namespace NeverseenCoop
     /// <summary>Co-op heroes live in their own save slots, so the single-player slots are never read or written in co-op.</summary>
     public static class SaveProfile
     {
-        private const int Slots = 4, Days = 5;
+        public const int Slots = 4;
+        private const int Days = 5;
         private static string solo;
 
         public static bool Coop { get; private set; }
@@ -133,10 +134,15 @@ namespace NeverseenCoop
         /// <summary>Saves the prepared data in one step and keeps the version before it, so a crash never costs more than the last save.</summary>
         public static void Write(int slot)
         {
-            string path = SaveSystem.path + slot, fresh = path + ".new";
             if (SaveSystem.buffer.Contains("\"heroName\"")) Feats.Store(); // An emptied slot has neither a hero nor deeds.
             string data = SaveSystem.buffer.Remove(SaveSystem.buffer.Length - 1) + "}";
             SaveSystem.buffer = "{";
+            Put(slot, data);
+        }
+
+        public static void Put(int slot, string data)
+        {
+            string path = SaveSystem.path + slot, fresh = path + ".new";
             SaveSystem.lastLoadedSlot = -1;
             File.WriteAllText(fresh, data);
             EncryptionSystem.EncryptFile(fresh);
@@ -145,7 +151,25 @@ namespace NeverseenCoop
             File.Delete(fresh);
         }
 
-        private static bool Readable(int slot)
+        /// <summary>What is in a single-player slot, or nothing. The game would write such a file again just to read it, so only a copy is opened.</summary>
+        public static string ReadSolo(int slot)
+        {
+            if (solo == null || !File.Exists(solo + slot)) return "";
+            Directory.CreateDirectory(CoopFolder);
+            string copy = Path.Combine(CoopFolder, "reading");
+            try
+            {
+                File.Copy(solo + slot, copy, true);
+                if (new FileInfo(copy).Length == 0) return "";
+                string data = File.ReadAllText(copy);
+                if (data.StartsWith("{\"")) return data;
+                EncryptionSystem.DecryptFile(copy);
+                return File.ReadAllText(copy);
+            }
+            finally { File.Delete(copy); }
+        }
+
+        public static bool Readable(int slot)
         {
             // Even an empty slot has a few bytes in it.
             if (new FileInfo(SaveSystem.path + slot).Length == 0) return false;

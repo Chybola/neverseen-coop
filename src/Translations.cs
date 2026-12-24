@@ -385,6 +385,18 @@ namespace NeverseenCoop
             "Goals below the list of players", "Ziele unter der Spielerliste", "Objectifs sous la liste des joueurs", "Metas bajo la lista de jugadores", "Цели под списком игроков", "玩家列表下方显示目标",
             "Sound for invitations and messages", "Ton bei Einladungen und Texten", "Son des invitations et messages", "Sonido de avisos y mensajes", "Звук приглашений и сообщений", "邀请和消息提示音",
             "Blinking in the task bar", "Blinken in der Taskleiste", "Clignoter dans la barre des tâches", "Parpadear en la barra de tareas", "Мигать на панели задач", "任务栏闪烁提醒",
+            "BRING A HERO FROM SOLO", "HELD AUS DEM SOLOSPIEL HOLEN", "PRENDRE UN HÉROS DU SOLO", "TRAER HÉROE DEL MODO SOLO", "ВЗЯТЬ ГЕРОЯ ИЗ СОЛО", "从单人游戏带入英雄",
+            "HERO FROM THE SOLO GAME", "HELD AUS DEM SOLOSPIEL", "HÉROS DU MODE SOLO", "HÉROE DEL MODO SOLO", "ГЕРОЙ ИЗ ОДИНОЧНОЙ ИГРЫ", "单人游戏英雄",
+            "Co-op gets a copy. Your solo game stays as it is.", "Koop bekommt eine Kopie. Dein Solospiel bleibt, wie es ist.", "Le coop reçoit une copie. Ta partie solo ne change pas.", "El cooperativo recibe una copia. Tu partida en solitario no cambia.", "В кооператив попадёт копия. Одиночная игра не изменится.", "合作模式使用副本，单人游戏保持不变。",
+            "WITH ISLAND: also your gold, home, camp and map.  HERO ONLY: you start on a new island.", "MIT INSEL: auch Gold, Haus, Lager und Karte.  NUR HELD: ihr beginnt auf einer neuen Insel.", "AVEC L'ÎLE : aussi l'or, la maison, le camp et la carte.  HÉROS SEUL : vous débutez sur une île neuve.", "CON ISLA: también oro, casa, campamento y mapa.  SOLO HÉROE: empezáis en una isla nueva.", "С ОСТРОВОМ: также золото, дом, лагерь и карта.  ТОЛЬКО ГЕРОЙ: вы начнёте на новом острове.", "带岛屿：包括金币、家、营地和地图。 仅英雄：在新岛屿开始。",
+            "The island and the gold are the host's, so only the hero comes along.", "Insel und Gold gehören dem Host, also kommt nur der Held mit.", "L'île et l'or sont ceux de l'hôte, seul le héros vient donc.", "La isla y el oro son del anfitrión, así que solo viene el héroe.", "Остров и золото у хоста, поэтому переходит только герой.", "岛屿和金币属于房主，因此只带入英雄。",
+            "There is no hero in your solo game yet.", "In deinem Solospiel gibt es noch keinen Helden.", "Il n'y a pas encore de héros dans ta partie solo.", "Aún no hay ningún héroe en tu partida en solitario.", "В одиночной игре пока нет героев.", "单人游戏中还没有英雄。",
+            "All co-op slots are taken. Delete a hero on the title screen first.", "Alle Koop-Plätze sind belegt. Lösche zuerst einen Helden auf dem Titelbildschirm.", "Tous les emplacements coop sont pris. Supprime d'abord un héros sur l'écran titre.", "Todas las ranuras cooperativas están ocupadas. Borra antes un héroe en la pantalla de título.", "Все ячейки кооператива заняты. Сначала удали героя на начальном экране.", "合作存档位已满，请先在标题画面删除一个英雄。",
+            "HERO ONLY", "NUR HELD", "HÉROS SEUL", "SOLO HÉROE", "ТОЛЬКО ГЕРОЙ", "仅英雄",
+            "WITH ISLAND", "MIT INSEL", "AVEC L'ÎLE", "CON ISLA", "С ОСТРОВОМ", "带岛屿",
+            "TAKE TO CO-OP", "INS KOOP HOLEN", "PRENDRE EN COOP", "LLEVAR AL COOP", "ВЗЯТЬ В КООП", "带入合作",
+            "This hero could not be brought over", "Dieser Held konnte nicht übernommen werden", "Impossible de transférer ce héros", "No se pudo traer a este héroe", "Не удалось перенести этого героя", "无法带入该英雄",
+            " is in co-op now. Click that hero to start.", " ist jetzt im Koop. Klicke den Helden an, um zu beginnen.", " est maintenant en coop. Clique sur ce héros pour commencer.", " ya está en el cooperativo. Haz clic en ese héroe para empezar.", " теперь в кооперативе. Нажми на героя, чтобы начать.", "已进入合作模式。点击该英雄即可开始。",
         };
     }
 }

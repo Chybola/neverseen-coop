@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 3.0.0
+NEVERSEEN CO-OP 3.1.0
 Mod do wspólnej gry w Swords & Souls: Neverseen (Windows, wersja ze Steama)
 
 
@@ -12,8 +12,9 @@ INSTALACJA
 4. Uruchom grę normalnie przez Steam. Pierwszy start trwa trochę dłużej.
 5. Na ekranie tytułowym pojawi się przycisk "GRAJ RAZEM (CO-OP)".
 
-Każdy gracz musi mieć grę i moda. Wersja 3.0 zagra też z 2.0 i 2.1,
-ale nowości wymagają 3.0. Z 1.x się nie połączy.
+Każdy gracz musi mieć grę i moda. Wersja 3.1 zagra też z 2.0, 2.1
+i 3.0. Trudność, cele i reszta nowości z 3.0 wymagają u każdego co najmniej 3.0.
+Z 1.x się nie połączy.
 Przy zmianie starszej wersji na nową zamień wszystkie pliki.
 
 
@@ -43,6 +44,20 @@ JAK TO DZIAŁA
 - F6 otwiera menu co-op. W USTAWIENIACH zmienisz język i siłę wrogów, włączysz
   albo wyłączysz twarze, dymki, cele i dźwięki.
   We wspólnej grze liczy się siła wrogów ustawiona przez hosta.
+
+
+POSTAĆ Z GRY SOLO
+
+1. Załóż grę co-op albo do niej dołącz.
+2. Na ekranie startowym kliknij WEŹ POSTAĆ Z GRY SOLO, pod miejscami zapisu.
+3. SAMA POSTAĆ: poziom, statystyki, umiejętności, przedmioty i zwierzaki,
+   na nowej wyspie.
+   Z WYSPĄ (tylko host): także złoto, dom, obóz, miasteczko i mapa.
+   Gość bierze samą postać, bo wyspa i złoto są hosta.
+4. Postać pojawi się w pierwszym wolnym miejscu co-op. Kliknij ją, żeby zacząć.
+Do co-opa trafia kopia. Gra solo zostaje bez zmian, a to, co zrobisz w co-opie,
+nie wraca do niej. Gdy wszystkie cztery miejsca są zajęte, usuń najpierw jedną
+postać.
 
 
 W WALCE

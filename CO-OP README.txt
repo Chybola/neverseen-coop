@@ -1,4 +1,4 @@
-NEVERSEEN CO-OP 3.0.0
+NEVERSEEN CO-OP 3.1.0
 Co-op mod for Swords & Souls: Neverseen (Windows, Steam version)
 
 
@@ -13,8 +13,9 @@ INSTALLATION
 4. Start the game through Steam as usual. The first start takes a bit longer.
 5. The title screen now has a "PLAY TOGETHER (CO-OP)" button.
 
-Every player needs the game and the mod. Version 3.0 also plays together with
-2.0 and 2.1, but the new features need 3.0. It does not play together with 1.x.
+Every player needs the game and the mod. Version 3.1 also plays together with
+2.0, 2.1 and 3.0. The features of 3.0, such as difficulty and team goals, need
+at least 3.0 for everyone. It does not play together with 1.x.
 When you update, replace all files.
 
 
@@ -44,6 +45,18 @@ HOW IT WORKS
   and switches for faces, bubbles, goals and sounds. In co-op the host's enemy
   strength counts for everyone.
 - Co-op uses separate saves. Your normal saves stay untouched.
+
+
+BRINGING A HERO FROM YOUR SOLO GAME
+
+1. Host or join a co-op game.
+2. On the title screen, click BRING A HERO FROM SOLO below the save slots.
+3. HERO ONLY: level, stats, skills, items and pets, on a new island.
+   WITH ISLAND (only for the host): also your gold, home, camp, town and map.
+   Guests bring the hero only, because the island and the gold are the host's.
+4. The hero appears in the first free co-op slot. Click it to start.
+Co-op gets a copy. Your solo game stays as it is, and what you do in co-op does
+not go back to it. When all four co-op slots are taken, delete a hero first.
 
 
 IN A FIGHT

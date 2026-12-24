@@ -22,6 +22,7 @@ Everyone makes their own hero. Gold, home, camp, town and map progress are share
 
 - Play through **Steam invitations**, on a **LAN**, or over Radmin VPN / Hamachi. Up to 4 players.
 - Each hero has their own stats, skills and items.
+- **Bring your solo hero**: a copy of a hero from your solo game joins co-op, alone or, if you host, with the whole island.
 - Someone picks a fight, the others get an invitation: **Y** joins, **N** declines.
 - Enemies get stronger with every extra player in the fight. The host can change how much.
 - **Difficulty**: pick NORMAL, HARD or NIGHTMARE for every fight. Harder enemies leave up to 2.5 times the loot.
@@ -54,9 +55,21 @@ Everyone makes their own hero. Gold, home, camp, town and map progress are share
 4. Extract everything from the zip into that folder, next to `Swords & Souls Neverseen.exe`.
 5. Start the game through Steam. The title screen has a new **PLAY TOGETHER (CO-OP)** button.
 
-Every player needs the game and the mod. Version 3.0 also plays together with 2.0 and 2.1, but the new features need 3.0. It does not play together with 1.x. For LAN games, allow the game in Windows Firewall (TCP 26950, UDP 26951).
+Every player needs the game and the mod. Version 3.1 also plays together with 2.0, 2.1 and 3.0. Difficulty, team goals and the other features of 3.0 need at least 3.0 for everyone. It does not play together with 1.x. For LAN games, allow the game in Windows Firewall (TCP 26950, UDP 26951).
 
 To uninstall, delete `BepInEx`, `winhttp.dll`, `doorstop_config.ini` and the mod's text files from the game folder.
+
+## Bringing a hero from your solo game
+
+1. Host or join a co-op game.
+2. On the title screen, click **BRING A HERO FROM SOLO** below the save slots.
+3. Pick the hero:
+   - **HERO ONLY**: level, stats, skills, items and pets. You start on a new island.
+   - **WITH ISLAND** (only for the host): also your gold, home, camp, town and map.
+   - Guests always bring the hero only, because the island and the gold are the host's.
+4. The hero appears in the first free co-op slot. Click it to start.
+
+Co-op gets a copy: your solo game stays as it is, and what you do in co-op does not go back to it. No co-op hero is ever replaced; when all four slots are taken, delete one first.
 
 ## Settings
 
@@ -117,6 +130,8 @@ Nieoficjalny mod co-op do **Swords & Souls: Neverseen** (Windows, wersja ze Stea
 
 Każdy tworzy własnego bohatera. Złoto, dom, obóz, miasteczko i postęp na mapie są wspólne. Możecie być w różnych miejscach na wyspie i spotykać się na walkach.
 
+**Nowość w 3.1:** pod miejscami zapisu na ekranie startowym jest przycisk **WEŹ POSTAĆ Z GRY SOLO**. Do co-opa trafia kopia Twojego bohatera, a host może wziąć go razem z całą wyspą. Gra solo zostaje bez zmian.
+
 **Nowości w 3.0:** trudność walki do wyboru (z lepszymi łupami), herszci, combo drużyny, szybsze walki (x1,5 i x2), wskazywanie miejsc i wrogów środkowym przyciskiem myszy, dymki z wiadomościami, cele drużyny, odznaki i karty bohaterów, zawody wędkarskie, premia za wspólny trening, dziennik, więcej ustawień i lżejszy mod.
 
 > **Wczesna wersja.** Sprawdzona na najwyżej czterech kopiach gry na jednym komputerze. Prawdziwe zaproszenie Steam między dwoma kontami i gra w 3–4 osoby nie były jeszcze sprawdzone.
@@ -129,4 +144,4 @@ Każdy tworzy własnego bohatera. Złoto, dom, obóz, miasteczko i postęp na ma
 4. Wypakuj całą zawartość zipa do tego folderu, obok `Swords & Souls Neverseen.exe`.
 5. Włącz grę przez Steam. W menu głównym pojawi się przycisk **GRAJ RAZEM (CO-OP)**.
 
-Każdy gracz potrzebuje gry i moda. Wersja 3.0 zagra też z 2.0 i 2.1, ale nowości wymagają 3.0. Z 1.x się nie połączy. Przy starcie mod pyta GitHub o numer najnowszej wersji, wyłączysz to w **F6 > USTAWIENIA**. Dokładna instrukcja: [INSTRUKCJA CO-OP.txt](INSTRUKCJA%20CO-OP.txt).
+Każdy gracz potrzebuje gry i moda. Wersja 3.1 zagra też z 2.0, 2.1 i 3.0, ale trudność, cele i reszta nowości z 3.0 wymagają u każdego co najmniej 3.0. Z 1.x się nie połączy. Przy starcie mod pyta GitHub o numer najnowszej wersji, wyłączysz to w **F6 > USTAWIENIA**. Dokładna instrukcja: [INSTRUKCJA CO-OP.txt](INSTRUKCJA%20CO-OP.txt).
