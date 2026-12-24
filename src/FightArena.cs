@@ -149,6 +149,7 @@ namespace NeverseenCoop
         public bool BossActs(FighterEnemy e)
         {
             if (!WithBoss || !IsLeader || !e.IsBoss) return false;
+            if (bossRounds == 0 && BossReady) bossRounds = TeamBoss.Every - 1; // Taken over from a leader who left: the blow was announced.
             if (!goneAgain) bossRounds++;
             bool big = !goneAgain && bossRounds % TeamBoss.Every == 0;
             if (!Raging && e.HealthPool.Ratio <= TeamBoss.RageAt)
