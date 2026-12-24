@@ -207,7 +207,7 @@ namespace NeverseenCoop
         private static void Postfix(CombatManager __instance, bool victory, int __state)
         {
             if (!Battle.On) return;
-            if (!Battle.Current.Over) Battle.Current.CountEnd(victory);
+            if (!Battle.Current.Over) { Battle.Current.CountEnd(victory); Battle.Current.AfterEnd(victory); }
             Battle.Current.Over = true;
             // A friend's copy may have finished a moment earlier and already sent us the next stage, which must not count twice.
             if (__state >= 0) __instance.endlessState.StageIndex = Mathf.Max(__state, Battle.Current.Setup.EndlessIndex + 1);
@@ -223,6 +223,19 @@ namespace NeverseenCoop
             Dictionary<Fighter, int> weights = new Dictionary<Fighter, int>();
             foreach (Fighter ally in __instance.Allies) if (!ally.State.Dead) weights.Add(ally, ally is FighterPet ? 3 : 11);
             __result = Maths.RandWeighted(weights);
+            return false;
+        }
+    }
+
+    /// <summary>A team boss has attacks of its own.</summary>
+    [HarmonyPatch(typeof(FighterNpc), "executeTurn")]
+    internal static class BossTurnPatch
+    {
+        private static bool Prefix(FighterNpc __instance, ref TurnInfo __result)
+        {
+            FighterEnemy enemy = __instance as FighterEnemy;
+            if (enemy == null || !Battle.On || !Battle.Current.BossActs(enemy)) return true;
+            __result = new TurnInfo();
             return false;
         }
     }
@@ -307,13 +320,13 @@ namespace NeverseenCoop
 
     // ==================================================================== duels
 
-    /// <summary>Potions are worth gold and would decide a friendly duel, and there is nobody to tame with the flute.</summary>
+    /// <summary>Potions are worth gold and would decide a friendly duel, and there is nobody to tame with the flute. The party can also choose to do without.</summary>
     [HarmonyPatch(typeof(HeroController), "isQueueable")]
     internal static class DuelItemsPatch
     {
         private static bool Prefix(ActionId id, ref bool __result)
         {
-            if (!Battle.On || !Battle.Current.Duel || !ItemHelper.IsItem(id.ToString())) return true;
+            if (!Battle.On || Battle.Current.Allows(id) || !ItemHelper.IsItem(id.ToString())) return true;
             __result = false;
             return false;
         }
@@ -324,7 +337,7 @@ namespace NeverseenCoop
     {
         private static void Postfix(CombatUI __instance)
         {
-            if (Battle.On && Battle.Current.Duel) __instance.ButtonBack.TargetScene = Battle.Current.Home;
+            if (Battle.On && Battle.Current.Elsewhere) __instance.ButtonBack.TargetScene = Battle.Current.Home;
         }
     }
 

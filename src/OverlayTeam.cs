@@ -284,13 +284,14 @@ namespace NeverseenCoop
             int combo = fight.Combo;
             bool broken = combo < 2 && Time.realtimeSinceStartup - fight.ComboEnded < 1.5f && fight.ComboEnded > 0f;
             string slower = fight.MyWish > fight.Speed ? fight.Slower : "";
-            team.Show("team", combo + "/" + broken + "/" + fight.MyWish + "/" + fight.Speed + slower, delegate(RectTransform root)
+            team.Show("team", combo + "/" + broken + "/" + fight.MyWish + "/" + fight.Speed + slower + "/" + fight.CanStrike + fight.Charge + StrikeByKey + fight.LocalHeroDown, delegate(RectTransform root)
             {
                 RectTransform list = Ui.Pin(Ui.Node(root, "Team", 0f, 0f, 260f, 10f), 1f, 1f, -24f, -136f);
                 RectTransform speed = Ui.Node(list, "Speed", 130f, 28f, 260f, 56f);
                 speed.pivot = new Vector2(0.5f, 0.5f);
                 Ui.Button(speed, Txt.T("PRĘDKOŚĆ ", "SPEED ") + Pace.Name(fight.MyWish), fight.MyWish > 1f ? "TabMiddleSelected" : "TabMiddle", 26, Do(delegate { if (Battle.On) Battle.Current.NextSpeed(); }));
                 float y = 62f;
+                y += StrikeBar(list, y, fight);
                 if (slower.Length > 0)
                 {
                     Text wait = Ui.Write(Ui.Node(list, "Slower", 0f, y, 260f, 28f), Txt.T("Teraz ", "Now ") + Pace.Name(fight.Speed) + Txt.T(", czeka na: ", ", waiting for: ") + slower, 21, Color.white, Ui.Look.Bold, TextAnchor.UpperCenter);

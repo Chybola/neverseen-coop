@@ -69,7 +69,7 @@ namespace NeverseenCoop
         {
             get
             {
-                if (!Built || Over || Duel || Returning || Hero == null || Hero.State.Dead || haveRaised.Contains(Session.Me)) return null;
+                if (!Built || Over || Duel || Twists.Has(Setup.Twists, Twist.NoHelp) || Returning || Hero == null || Hero.State.Dead || haveRaised.Contains(Session.Me)) return null;
                 foreach (byte id in Party)
                 {
                     Fighter f;

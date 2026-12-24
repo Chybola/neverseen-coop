@@ -49,7 +49,7 @@ namespace NeverseenCoop
     /// <summary>What a party can do together: a combo of hits by different heroes, champions among the enemies, and the speed of the fight.</summary>
     public partial class Fight
     {
-        private enum Word : byte { Champion, Speed }
+        private enum Word : byte { Champion, Speed, /* since 4.0: */ Charge, WantStrike, Strike, Boss }
 
         private const float PerStep = 0.05f, MostExtra = 0.3f, ChampionHealth = 1.7f, ChampionPower = 1.35f, ChampionSize = 1.18f;
         private const int ComboGoal = 5;
@@ -94,7 +94,7 @@ namespace NeverseenCoop
                 if (Combo > BestCombo) BestCombo = Combo;
                 Feats.Best(Feat.Combo, Combo);
                 if (Combo == ComboGoal && IsLeader) Goals.Count(Goal.Combo);
-                if (Combo > 1) Ui.Play("ScoreOK");
+                if (Combo > 1) { Ui.Play("ScoreOK"); AddCharge(); }
             }
             else if (attacker is FighterEnemy && onHero)
             {
@@ -162,7 +162,7 @@ namespace NeverseenCoop
         // ---------------------------------------------------------------- rewards
 
         /// <summary>What gold and experience are worth that fall to the ground right now.</summary>
-        public float Loot { get { return Duel ? 1f : loot * Danger.Reward(Setup.Danger); } }
+        public float Loot { get { return Duel ? 1f : loot * Danger.Reward(Setup.Danger) * Twists.Reward(Setup.Twists) * (WithBoss ? TeamBoss.Loot : 1f); } }
 
         /// <summary>A champion leaves three times as much.</summary>
         public void BeforeLoot(FighterEnemy e) { loot = champion != null && e == champion ? 3f : 1f; }
@@ -184,6 +184,7 @@ namespace NeverseenCoop
             if (Duel || !victory || Returning) return;
             Feats.Add(Feat.Wins);
             if (CombatManager.IsEndless) Depths.Reached(Setup.Party.Count, Setup.EndlessIndex + 1);
+            RewardForBoss();
             if (Setup.Danger > 0) Feats.Add(Feat.Dangerous);
             if (!IsLeader) return;
             Goals.Count(Goal.Wins);
@@ -250,6 +251,16 @@ namespace NeverseenCoop
                 case Word.Speed:
                     float speed = r.ReadSingle();
                     if (System.Array.IndexOf(Pace.Speeds, speed) >= 0) wishes[from] = speed;
+                    break;
+                case Word.Charge: if (from == leader) Charge = r.ReadByte(); break;
+                case Word.WantStrike: OnStrikeWanted(from); break;
+                case Word.Strike: if (from == leader) Strike(r.ReadByte()); break;
+                case Word.Boss:
+                    if (from != leader) break;
+                    bool raged = Raging;
+                    BossReady = r.ReadBoolean();
+                    Raging = r.ReadBoolean();
+                    if (Raging && !raged) ShowRage();
                     break;
             }
         }

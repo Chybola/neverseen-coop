@@ -18,7 +18,7 @@ namespace NeverseenCoop
         private class Note { public string Text; public bool Error, Shown, IsChat; public float Until; }
 
         /// <summary>What the menu shows.</summary>
-        private enum Page { Main, Settings, Gifts, Records, Race, Card, Goals, Journal, Solo }
+        private enum Page { Main, Settings, Gifts, Records, Race, Card, Goals, Journal, Solo, Arena }
 
         private const int FriendsOnPage = 5;
 
@@ -267,7 +267,12 @@ namespace NeverseenCoop
                 else if (Race.Invited && pressed(Plugin.DeclineKey)) { Race.Decline(); Refresh(); }
                 else if (Votes.Asked && pressed(Plugin.JoinKey)) { Votes.Answer(true); Refresh(); }
                 else if (Votes.Asked && pressed(Plugin.DeclineKey)) { Votes.Answer(false); Refresh(); }
-                else if (pressed(Plugin.JoinKey) && Battle.On) { Battle.Current.ToggleRaise(); Refresh(); }
+                else if (pressed(Plugin.JoinKey) && Battle.On)
+                {
+                    if (StrikeByKey) Battle.Current.WantStrike();
+                    else Battle.Current.ToggleRaise();
+                    Refresh();
+                }
             }
             else if (!Lobby.Accepted && !Writing) // The menu stays closed meanwhile, or it would jump up after the answer.
             {
@@ -286,7 +291,7 @@ namespace NeverseenCoop
             else if (Session.Connecting) window.Show("connecting", Session.Transport.Describe, BuildConnecting);
             else if (Lobby.Gathering)
             {
-                string state = Lobby.Title + Lobby.CanChooseDanger + Lobby.Danger;
+                string state = Lobby.Title + Lobby.CanChooseDanger + Lobby.Danger + "/" + Lobby.CanChooseTwists + Lobby.Twists;
                 foreach (KeyValuePair<byte, Lobby.Answer> a in Lobby.Answers) state += "|" + Session.NameOf(a.Key) + a.Value + IsAway(a.Key);
                 window.Show("gathering", state, BuildGathering);
             }
@@ -301,6 +306,7 @@ namespace NeverseenCoop
                 window.Show("settings" + tab, SettingsState(), BuildSettings);
             else if (Session.Active && page == Page.Solo && OnTitle) window.Show("solo", SoloHeroes.ToSolo + "/" + SoloHeroes.Found.Count + "/" + freeSlot + Session.IsHost, BuildSolo);
             else if (Session.Active && page == Page.Goals) window.Show("goals", Goals.Changes + "/" + Goals.Shown + Daily.Done, BuildGoals);
+            else if (Session.Active && page == Page.Arena) window.Show("arena", ArenaState(), BuildArena);
             else if (Session.Active && page == Page.Journal) window.Show("journal", Journal.Total + "", BuildJournal);
             else if (Session.Active && page == Page.Card && Session.Get(cardOf) != null) window.Show("card" + cardOf, CardState(), BuildCard);
             else if (Session.Active && page == Page.Race && Race.InCamp && Race.CanAsk) window.Show("trainings", "", BuildRaceChoice);
@@ -522,11 +528,12 @@ namespace NeverseenCoop
             }
             if (!friendsOpen) // The list of friends needs the room.
             {
-                RectTransform[] more = w.Body.Split(4, 76f, 14f);
+                RectTransform[] more = w.Body.Split(5, 76f, 14f);
                 UiButton goals = Ui.Button(more[0], Txt.T("CELE", "GOALS"), "TabMiddle", 28, Do(delegate { page = Page.Goals; }));
                 Ui.Button(more[1], Txt.T("DZIENNIK", "JOURNAL"), "TabMiddle", 28, Do(delegate { page = Page.Journal; }));
                 Ui.Button(more[2], Txt.T("REKORDY", "RECORDS"), "TabMiddle", 28, Do(delegate { page = Page.Records; }));
-                Ui.Button(more[3], Txt.T("USTAWIENIA", "SETTINGS"), "TabMiddle", 28, Do(OpenSettings));
+                Ui.Button(more[3], Txt.T("ARENA", "ARENA"), "TabMiddle", 28, Do(delegate { page = Page.Arena; }));
+                Ui.Button(more[4], Txt.T("USTAWIENIA", "SETTINGS"), "TabMiddle", 28, Do(OpenSettings));
                 if (!Goals.Shown && !Daily.Shown) goals.Off();
             }
             RectTransform[] end = w.Body.Split(2, 84f, 10f);
@@ -674,7 +681,7 @@ namespace NeverseenCoop
             if (Lobby.Challenging)
                 BuildAnswers(root, Txt.T("POJEDYNEK!", "DUEL!"), null, Lobby.Answers, null, delegate { if (Lobby.Gathering) Lobby.Cancel(); });
             else
-                BuildAnswers(root, Txt.T("DO WALKI!", "TO BATTLE!"), Lobby.Title, Lobby.Answers,
+                BuildAnswers(root, Lobby.What == Lobby.Kind.Boss ? Txt.T("BOSS DRUŻYNOWY", "TEAM BOSS") : Txt.T("DO WALKI!", "TO BATTLE!"), Lobby.Title, Lobby.Answers,
                     delegate { if (Lobby.Gathering) Lobby.StartFight(); }, delegate { if (Lobby.Gathering) Lobby.Cancel(); });
         }
 
@@ -704,7 +711,7 @@ namespace NeverseenCoop
                     joined ? UIAnimation.ColorValueUp : refused ? UIAnimation.ColorValueDown : Ui.Pale,
                     joined || refused ? Ui.Look.Bold : Ui.Look.Plain, TextAnchor.MiddleRight), 2f);
             }
-            if (!one && Lobby.Gathering) DangerRows(w);
+            if (!one && Lobby.Gathering) { DangerRows(w); TwistRows(w); }
             w.Body.Y += 14f;
             RectTransform[] b = w.Body.Split(one ? 1 : 2, 88f, 0f);
             if (one) b[0].sizeDelta = new Vector2(320f, 88f);
@@ -742,19 +749,21 @@ namespace NeverseenCoop
                 return;
             }
             if (i == null || window.Visible) { invitation.Hide(); return; }
-            invitation.Show("invitation" + i.Id, Session.NameOf(i.Leader) + i.Title + i.Level + "/" + i.Danger + Lobby.Accepted, delegate(RectTransform root)
+            invitation.Show("invitation" + i.Id, Session.NameOf(i.Leader) + i.Title + i.Level + "/" + i.Danger + "/" + i.Twists + Lobby.Accepted, delegate(RectTransform root)
             {
                 RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 760f, 236f), 0.5f, 1f, 0f, -96f);
                 Ui.Picture(box, "FramePopUp", Color.white);
                 UiColumn c = new UiColumn(box, 60f, 48f, 640f);
                 bool back = i.Kind == Lobby.Kind.Back, duel = i.Kind == Lobby.Kind.Duel;
                 c.Text(back ? Txt.T("Twoja walka nadal trwa!", "Your fight is still going on!")
-                    : Session.NameOf(i.Leader) + (duel ? Txt.T(" wyzywa Cię na pojedynek!", " challenges you to a duel!") : Txt.T(" zaprasza do walki!", " invites you to a fight!")),
+                    : Session.NameOf(i.Leader) + (duel ? Txt.T(" wyzywa Cię na pojedynek!", " challenges you to a duel!")
+                    : i.Kind == Lobby.Kind.Boss ? Txt.T(" zaprasza na bossa!", " invites you to the team boss!") : Txt.T(" zaprasza do walki!", " invites you to a fight!")),
                     34, Ui.Ink, Ui.Look.Loud, TextAnchor.MiddleCenter, 0f);
                 c.Text(duel ? Txt.T("Bez mikstur i bez stawki, liczy się wygrana.", "No potions and nothing at stake but the win.")
                     : back && i.Title.Length == 0 ? Txt.T("Drużyna czeka na Ciebie.", "Your party is waiting for you.")
                     : i.Title + (i.Level > 0 ? Txt.T(", poziom ", ", level ") + i.Level : ""), 28, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 10f);
-                if (i.Danger > 0) c.Text(Danger.Name(i.Danger) + ": " + DangerText(i.Danger), 27, Warning, Ui.Look.Bold, TextAnchor.MiddleCenter, 10f);
+                if (i.Danger > 0 && i.Twists == 0) c.Text(Danger.Name(i.Danger) + ": " + DangerText(i.Danger), 27, Warning, Ui.Look.Bold, TextAnchor.MiddleCenter, 10f);
+                else if (i.Twists != 0) c.Text(HardText(i.Danger, i.Twists), 27, Warning, Ui.Look.Bold, TextAnchor.MiddleCenter, 10f);
                 if (Lobby.Accepted) c.Text(Txt.T("Dołączasz, zaraz ruszamy…", "Joining, starting soon…"), 32, Ui.Ink, Ui.Look.Bold, TextAnchor.MiddleCenter, 0f);
                 else
                 {
@@ -924,6 +933,7 @@ namespace NeverseenCoop
             if (Battle.On)
             {
                 if (Battle.Current.WaitingFor != null) text = Txt.T("Czekam na: ", "Waiting for: ") + Battle.Current.WaitingFor;
+                else if (Battle.Current.BossReady && !Battle.Current.Over) text = Txt.T("Boss szykuje cios we wszystkich!", "The boss is about to hit everybody!");
                 else if (Battle.Current.LocalHeroDown) text = Battle.Current.Duel ? null
                     : Txt.T("Leżysz na ziemi, ale drużyna walczy dalej", "You are down, but your party fights on");
             }
@@ -973,7 +983,7 @@ namespace NeverseenCoop
             });
         }
 
-        private static bool HasExtra(Fight fight) { return fight.BestCombo > 1 || fight.Setup.Danger > 0; }
+        private static bool HasExtra(Fight fight) { return fight.BestCombo > 1 || fight.Setup.Danger > 0 || fight.Setup.Twists != 0; }
 
         private static float ResultHeight(Fight fight)
         {
@@ -1017,7 +1027,7 @@ namespace NeverseenCoop
                 Ui.Write(Ui.Node(box, "Evades", 460f, 50f, 110f, 28f), Txt.T("obrony", "evaded"), 22, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleRight);
                 if (extra)
                     Ui.Write(Ui.Node(box, "Extra", 20f, 88f + list.Count * 48f, 550f, 32f), (fight.BestCombo > 1 ? Txt.T("Najdłuższe combo: x", "Longest combo: x") + fight.BestCombo + "    " : "")
-                        + (fight.Setup.Danger > 0 ? Danger.Name(fight.Setup.Danger) + ": " + Txt.T("łupy x", "loot x") + Danger.Reward(fight.Setup.Danger).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : ""),
+                        + (fight.Setup.Twists == 0 ? HardText(fight.Setup.Danger, 0) : Times(Danger.Reward(fight.Setup.Danger) * Twists.Reward(fight.Setup.Twists))),
                         25, Ui.Gold, Ui.Look.Bold, TextAnchor.MiddleLeft);
                 for (int i = 0; i < list.Count; i++)
                 {

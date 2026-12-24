@@ -31,6 +31,12 @@ namespace NeverseenCoop
         public bool Returning;
         /// <summary>See the class of the same name. Versions before 3.0 do not know it and are never asked to such a fight.</summary>
         public int Danger;
+        // Versions before 4.0 do not know the rest and are never asked to a fight that needs it.
+        public Mode Mode;
+        /// <summary>The chosen ones of the enum Twist.</summary>
+        public int Twists;
+        public NpcId Boss;
+        public int BossLevel;
 
         public BattleSetup Copy()
         {
@@ -55,6 +61,10 @@ namespace NeverseenCoop
             w.Write(Duel);
             w.Write(Returning);
             w.Write((byte)Danger);
+            w.Write((byte)Mode);
+            w.Write((byte)Twists);
+            w.Write((int)Boss);
+            w.Write(BossLevel);
         }
 
         public static BattleSetup Read(BinaryReader r)
@@ -72,6 +82,11 @@ namespace NeverseenCoop
             s.Duel = r.ReadBoolean();
             s.Returning = r.ReadBoolean();
             if (Session.HasMore(r)) s.Danger = Mathf.Clamp(r.ReadByte(), 0, NeverseenCoop.Danger.Count - 1);
+            if (!Session.HasMore(r)) return s;
+            s.Mode = (Mode)r.ReadByte();
+            s.Twists = r.ReadByte() & NeverseenCoop.Twists.All;
+            s.Boss = (NpcId)r.ReadInt32();
+            s.BossLevel = r.ReadInt32();
             return s;
         }
     }
@@ -107,7 +122,7 @@ namespace NeverseenCoop
                     // Coins still lying around from the last fight are picked up first, like when leaving with the game's own buttons.
                     if (Current != null && now < giveUpAt - 27f && !Current.Manager.loot.checkLootBeforeNavigate()) return;
                     nextNavigate = now + 3f;
-                    if (!Next.Setup.Duel) Game.Save.stagesState.Location = Next.Setup.Location; // A duel does not move us on the map.
+                    if (!Next.Elsewhere) Game.Save.stagesState.Location = Next.Setup.Location; // A duel does not move us on the map.
                     Lobby.Navigate(ScenesId.Combat);
                 }
             }
@@ -213,8 +228,8 @@ namespace NeverseenCoop
         public bool IsLeader { get { return leader == Session.Me; } }
         public FighterHero Hero { get { return Manager.hero; } }
         /// <summary>More players, stronger enemies. Whoever left the fight no longer counts from the next wave on.</summary>
-        public float HpScale { get { return (1f + Setup.HpPerPlayer * (Party.Count - 1)) * Danger.Health(Setup.Danger); } }
-        public float PowerScale { get { return (1f + Setup.PowerPerPlayer * (Party.Count - 1)) * Danger.Power(Setup.Danger); } }
+        public float HpScale { get { return (1f + Setup.HpPerPlayer * (Party.Count - 1)) * Danger.Health(Setup.Danger) * (WithBoss ? TeamBoss.Health : 1f); } }
+        public float PowerScale { get { return (1f + Setup.PowerPerPlayer * (Party.Count - 1)) * Danger.Power(Setup.Danger) * (WithBoss ? TeamBoss.Power : 1f); } }
         public bool LocalHeroDown { get { return Built && !Over && Hero != null && Hero.State.Dead; } }
 
         public Fight(BattleSetup setup)
@@ -224,7 +239,7 @@ namespace NeverseenCoop
             Party = new List<byte>(setup.Party);
             leader = setup.Leader;
             Returning = setup.Returning;
-            if (!Duel) Home = setup.Location == "Town" ? ScenesId.Town : ScenesId.Map;
+            if (!Elsewhere) Home = setup.Location == "Town" ? ScenesId.Town : ScenesId.Map;
             else if (Game.Scene == ScenesId.Combat && Battle.Current != null) Home = Battle.Current.Home;
             else Home = Game.Scene == ScenesId.Map ? ScenesId.Map : ScenesId.Town;
             giveUpAt = Time.realtimeSinceStartup + 60f;
@@ -292,13 +307,18 @@ namespace NeverseenCoop
             Manager = m;
             m.ui = ui;
             m.loot = loot;
-            if (!Duel) m.stagesState.Location = Setup.Location;
+            if (!Elsewhere) m.stagesState.Location = Setup.Location;
             CombatManager.IsEndless = Setup.Location == "Town";
             if (CombatManager.IsEndless) m.endlessState.StageIndex = Setup.EndlessIndex;
             m.CurrStageData = CombatManager.IsEndless ? m.endlessGenerator.GetNext() : m.stagesData.Get(Setup.Location);
-            m.stageLevel = CombatManager.IsEndless ? m.endlessGenerator.GetEnemyLevel() : m.stagesState.GetEnemyLevel(m.CurrStageData.Id);
-            m.stateInitial = Duel ? StageState.Complete : m.stagesState.GetState(m.CurrStageData.Id);
-            Music.PlayBattle(Duel || m.CurrStageData.StoryBoss, Duel ? NpcId.None : m.CurrStageData.LastEnemyInCenter);
+            if (WithBoss)
+            {
+                m.CurrStageData = TeamBoss.Stage(Setup, m.CurrStageData);
+                m.bossIntroSaid = m.npcIntroSaid = true;
+            }
+            m.stageLevel = CombatManager.IsEndless ? m.endlessGenerator.GetEnemyLevel() : WithBoss ? Setup.BossLevel : m.stagesState.GetEnemyLevel(m.CurrStageData.Id);
+            m.stateInitial = Elsewhere ? StageState.Complete : m.stagesState.GetState(m.CurrStageData.Id);
+            Music.PlayBattle(Elsewhere || m.CurrStageData.StoryBoss, Elsewhere ? NpcId.None : m.CurrStageData.LastEnemyInCenter);
             FighterAction.FighterActing = null;
             m.hero.HeroUI = ui.HeroUI;
 
@@ -368,7 +388,7 @@ namespace NeverseenCoop
             ui.ButtonBack.Clicked += m.onBack;
             string title = Duel ? HeroState.Name + " vs " + rivalName : CombatManager.IsEndless
                 ? Loc.Get("Interface/PopUp/Endless/Stage") + " " + (m.endlessState.StageIndex + 1)
-                : m.CurrStageData.TitleLocalized;
+                : WithBoss ? TeamBoss.NameOf(Setup.Boss) : m.CurrStageData.TitleLocalized;
             DOVirtual.DelayedCall(0.5f, delegate { ui.DisplayIntro(title); }, false).SetId(CombatManager.DelayedCallIntro);
             DOVirtual.DelayedCall(m.settings.SpawnDelay, m.spawnAllies, false).SetId(CombatManager.DelayedCallSpawn);
             if (Duel)
@@ -460,6 +480,7 @@ namespace NeverseenCoop
             captured.Clear();
             waitingForWave = true;
             waveDeadline = -1f;
+            GrowBoss();
             if (!IsLeader || creatingWave) return;
             PickChampion();
             Announce(Msg.Wave, w =>
@@ -616,6 +637,7 @@ namespace NeverseenCoop
             nextTurnAt = -1f;
             lagSince = -1f;
             if (arrived) LetIn();
+            else if (TryStrike()) return;
             else if (Duel) DoDuelTurn();
             else DoTurn();
         }
@@ -654,8 +676,10 @@ namespace NeverseenCoop
             if (m.enemyTurnIndex >= m.Enemies.Count) m.enemyTurnIndex = m.Enemies.Count - 1;
             if (m.Enemies[m.enemyTurnIndex].TryExecuteTurn().CountAsTurn) m.enemyTurnIndex++;
             if (m.enemyTurnIndex < m.Enemies.Count) return;
-            m.allyTurnIndex = 0;
             m.enemyTurnIndex = 0;
+            if (EnemiesGoAgain()) return;
+            m.allyTurnIndex = 0;
+            HealEnemies();
         }
 
         private void GiveTurn(byte player, bool priority)

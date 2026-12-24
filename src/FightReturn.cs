@@ -60,8 +60,8 @@ namespace NeverseenCoop
                 Session.Send(Msg.Invite, p.Id, w =>
                 {
                     w.Write(Setup.Id);
-                    w.Write(Manager.CurrStageData.Combat && !CombatManager.IsEndless ? Manager.CurrStageData.TitleLocalized : "");
-                    w.Write(Setup.Location);
+                    w.Write(Manager.CurrStageData.Combat && !CombatManager.IsEndless && !WithBoss ? Manager.CurrStageData.TitleLocalized : "");
+                    w.Write(WithBoss ? "" : Setup.Location);
                     w.Write(Manager.stageLevel);
                     w.Write((byte)Lobby.Kind.Back);
                 });
@@ -131,6 +131,8 @@ namespace NeverseenCoop
             TakeBack(id, slot, health, raised);
             SendTo(id, Msg.Snapshot, WriteSnapshot);
             TellChampion(id);
+            if (CanStrike) TellCharge(id);
+            if (WithBoss) TellBoss(id);
             waitingForWave = true;
             waveDeadline = Time.realtimeSinceStartup + 20f;
         }

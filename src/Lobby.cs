@@ -12,8 +12,8 @@ namespace NeverseenCoop
     public static class Lobby
     {
         public enum Answer { Waiting, Joined, Declined }
-        /// <summary>A stage together, a duel, or the way back into a fight that is still running.</summary>
-        public enum Kind : byte { Stage, Duel, Back }
+        /// <summary>A stage together, a duel, or the way back into a fight that is still running. Since 4.0 also a team boss.</summary>
+        public enum Kind : byte { Stage, Duel, Back, Boss }
 
         public class Invitation
         {
@@ -23,33 +23,40 @@ namespace NeverseenCoop
             public string Location;
             public int Level;
             public Kind Kind;
-            /// <summary>See the class Danger.</summary>
-            public int Danger;
+            /// <summary>See the classes Danger and Twists.</summary>
+            public int Danger, Twists;
         }
 
         private static bool passing;
         private static float nextTry;
         private static int counter;
         private static string location;
-        private static int danger, toldDanger;
+        private static int danger, twists, toldDanger;
+        private static Kind kind;
+        private static NpcId boss;
+        private static int bossLevel;
 
         /// <summary>How dangerous our next fight will be. The choice stays until the session ends.</summary>
         public static int Danger { get { return CanChooseDanger ? danger : 0; } }
 
         /// <summary>Not in a duel, and not while somebody with an older version may come along: they would see weaker enemies than we do.</summary>
-        public static bool CanChooseDanger
+        public static bool CanChooseDanger { get { return !Challenging && AllKnow(3); } }
+
+        /// <summary>The chosen ones of the enum Twist, which came with version 4.0.</summary>
+        public static int Twists { get { return CanChooseTwists ? twists : 0; } }
+        public static bool CanChooseTwists { get { return !Challenging && AllKnow(4); } }
+
+        private static bool AllKnow(int version)
         {
-            get
+            foreach (KeyValuePair<byte, Answer> a in Answers)
             {
-                if (Challenging) return false;
-                foreach (KeyValuePair<byte, Answer> a in Answers)
-                {
-                    PlayerInfo p = Session.Get(a.Key);
-                    if (a.Value != Answer.Declined && p != null && !p.Knows(3)) return false;
-                }
-                return true;
+                PlayerInfo p = Session.Get(a.Key);
+                if (a.Value != Answer.Declined && p != null && !p.Knows(version)) return false;
             }
+            return true;
         }
+
+        public static void Turn(int twist) { twists ^= 1 << twist; }
 
         public static void ChooseDanger(int level)
         {
@@ -59,16 +66,18 @@ namespace NeverseenCoop
         /// <summary>Also when it changes by itself, because the only one with an older version stays away.</summary>
         private static void TellDanger()
         {
-            int level = Danger;
-            if (level == toldDanger) return;
-            toldDanger = level;
-            Session.Send(Msg.Level, Session.All, w => { w.Write(Id); w.Write((byte)level); });
+            int level = Danger, chosen = Twists, all = level + chosen * 256;
+            if (all == toldDanger) return;
+            toldDanger = all;
+            Session.Send(Msg.Level, Session.All, w => { w.Write(Id); w.Write((byte)level); w.Write((byte)chosen); });
         }
 
         public static void HandleLevel(byte from, BinaryReader r)
         {
             int about = r.ReadInt32(), level = Mathf.Clamp(r.ReadByte(), 0, NeverseenCoop.Danger.Count - 1);
-            if (Invited != null && Invited.Id == about && Invited.Leader == from) Invited.Danger = level;
+            if (Invited == null || Invited.Id != about || Invited.Leader != from) return;
+            Invited.Danger = level;
+            Invited.Twists = Session.HasMore(r) ? r.ReadByte() & NeverseenCoop.Twists.All : 0;
         }
 
         /// <summary>We picked a stage and are waiting for the others.</summary>
@@ -76,7 +85,8 @@ namespace NeverseenCoop
         public static int Id { get; private set; }
         public static string Title { get; private set; }
         /// <summary>We are waiting for an answer to a challenge, not for a party.</summary>
-        public static bool Challenging { get; private set; }
+        public static bool Challenging { get { return kind == Kind.Duel; } }
+        public static Kind What { get { return kind; } }
         public static readonly SortedDictionary<byte, Answer> Answers = new SortedDictionary<byte, Answer>();
 
         /// <summary>Somebody invites us.</summary>
@@ -89,7 +99,7 @@ namespace NeverseenCoop
             Answers.Clear();
             Invited = null;
             Accepted = false;
-            danger = 0;
+            danger = twists = 0;
         }
 
         /// <summary>Changes the scene without asking the others again.</summary>
@@ -134,7 +144,7 @@ namespace NeverseenCoop
                 Title = stages.stagesData.Get(location).TitleLocalized;
                 level = stages.GetEnemyLevel(location);
             }
-            Challenging = false;
+            kind = Kind.Stage;
             Invite(free, level);
             return false;
         }
@@ -148,7 +158,7 @@ namespace NeverseenCoop
             foreach (byte id in players)
                 Session.Send(Msg.Invite, id, w =>
                 {
-                    w.Write(Id); w.Write(Title); w.Write(location); w.Write(level); w.Write((byte)(Challenging ? Kind.Duel : Kind.Stage));
+                    w.Write(Id); w.Write(Title); w.Write(location); w.Write(level); w.Write((byte)kind);
                 });
             toldDanger = 0;
             TellDanger();
@@ -161,10 +171,26 @@ namespace NeverseenCoop
             PlayerInfo p = Session.Get(rival);
             if (p == null || Gathering || Battle.Next != null || !Ready()) return;
             if (!p.HasHero || !p.CanJoin) { Overlay.Toast(p.Name + Txt.T(" jest teraz zajęty", " is busy right now"), false); return; }
-            Challenging = true;
+            kind = Kind.Duel;
             location = Duels.PickArena();
             Title = Txt.T("Pojedynek", "Duel");
             Invite(new List<byte> { rival }, 0);
+        }
+
+        /// <summary>Asks everybody who can come to fight the team boss.</summary>
+        public static void Hunt(NpcId what)
+        {
+            if (Gathering || Battle.Next != null || !Ready()) return;
+            List<byte> free = new List<byte>();
+            foreach (PlayerInfo p in Session.Players.Values) if (p.Id != Session.Me && p.HasHero && p.CanJoin && p.Knows(4)) free.Add(p.Id);
+            if (free.Count == 0) { Overlay.Toast(Txt.T("Nikt nie może teraz iść z Tobą na bossa", "Nobody can come with you to the boss right now"), false); return; }
+            kind = Kind.Boss;
+            boss = what;
+            bossLevel = TeamBoss.Level;
+            location = TeamBoss.PlaceFor(what);
+            Title = ((int)what).ToString(); // The others read the name in their own language.
+            Invite(free, bossLevel);
+            Title = TeamBoss.NameOf(what);
         }
 
         /// <summary>We are still in our own copy of the very fight that this invitation leads back to.</summary>
@@ -201,14 +227,16 @@ namespace NeverseenCoop
             BattleSetup setup = new BattleSetup
             {
                 Id = Id, Leader = Session.Me, Location = location, EndlessIndex = Game.Save.endlessState.StageIndex,
-                HpPerPlayer = Rules.Health, PowerPerPlayer = Rules.Power, Duel = Challenging, Danger = Danger
+                HpPerPlayer = Rules.Health, PowerPerPlayer = Rules.Power, Duel = Challenging, Danger = Danger, Twists = Twists
             };
+            if (kind == Kind.Boss) { setup.Mode = Mode.Boss; setup.Boss = boss; setup.BossLevel = bossLevel; }
             setup.Party.Add(Session.Me);
             foreach (KeyValuePair<byte, Answer> a in Answers) if (a.Value == Answer.Joined) setup.Party.Add(a.Key);
             if (setup.Party.Count == 1)
             {
                 Session.Send(Msg.InviteCancel, Session.All, w => w.Write(Id));
                 if (Challenging) { Overlay.Toast(Txt.T("Pojedynek odrzucony", "The duel was declined"), false); return; }
+                if (kind == Kind.Boss) { Overlay.Toast(Txt.T("Nikt nie idzie, a sam na bossa nie dasz rady", "Nobody is coming, and the boss is too much for one"), false); return; }
                 Game.Save.stagesState.Location = location;
                 Navigate(ScenesId.Combat);
                 return;
@@ -259,7 +287,7 @@ namespace NeverseenCoop
                 TellDanger();
                 if (!waiting) StartFight();
             }
-            if (Invited != null && !Accepted && Plugin.AutoAccept && Invited.Kind == Kind.Stage && Time.realtimeSinceStartup >= nextTry && Game.CanJoinFight)
+            if (Invited != null && !Accepted && Plugin.AutoAccept && (Invited.Kind == Kind.Stage || Invited.Kind == Kind.Boss) && Time.realtimeSinceStartup >= nextTry && Game.CanJoinFight)
             {
                 nextTry = Time.realtimeSinceStartup + 1f; // While we are busy with something small, it just waits.
                 Accept();
@@ -290,10 +318,12 @@ namespace NeverseenCoop
                     }
                     // The leader may play in another language. Endless stages have no name of their own, so their text stays.
                     var stagesHere = Game.Save.stagesState.stagesData.Data;
+                    int which;
                     if (invitation.Kind == Kind.Duel) invitation.Title = Txt.T("Pojedynek", "Duel");
+                    else if (invitation.Kind == Kind.Boss) invitation.Title = int.TryParse(invitation.Title, out which) ? TeamBoss.NameOf((NpcId)which) : "";
                     else if (invitation.Location != "Town" && stagesHere != null && stagesHere.ContainsKey(invitation.Location))
                         invitation.Title = stagesHere[invitation.Location].TitleLocalized;
-                    bool sameStage = crossed && Challenging == (invitation.Kind == Kind.Duel) && (Challenging || location == invitation.Location);
+                    bool sameStage = crossed && kind == invitation.Kind && (kind != Kind.Stage || location == invitation.Location);
                     Cancel();
                     Decline();
                     Invited = invitation;
