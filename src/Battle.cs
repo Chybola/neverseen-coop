@@ -29,6 +29,8 @@ namespace NeverseenCoop
         public bool Duel;
         /// <summary>Sent to a player who comes back into this fight while it is running.</summary>
         public bool Returning;
+        /// <summary>See the class of the same name. Versions before 3.0 do not know it and are never asked to such a fight.</summary>
+        public int Danger;
 
         public BattleSetup Copy()
         {
@@ -52,6 +54,7 @@ namespace NeverseenCoop
             w.Write(PowerPerPlayer);
             w.Write(Duel);
             w.Write(Returning);
+            w.Write((byte)Danger);
         }
 
         public static BattleSetup Read(BinaryReader r)
@@ -68,6 +71,7 @@ namespace NeverseenCoop
             s.PowerPerPlayer = r.ReadSingle();
             s.Duel = r.ReadBoolean();
             s.Returning = r.ReadBoolean();
+            if (Session.HasMore(r)) s.Danger = Mathf.Clamp(r.ReadByte(), 0, NeverseenCoop.Danger.Count - 1);
             return s;
         }
     }
@@ -108,6 +112,7 @@ namespace NeverseenCoop
                 }
             }
             if (On) Current.Update();
+            Pace.Set(On && !Current.Over ? Current.Speed : 1f);
         }
 
         /// <summary>Replaces the game's own arena setup when a shared fight is about to start in it.</summary>
@@ -145,6 +150,14 @@ namespace NeverseenCoop
             int id = r.ReadInt32();
             Fight fight = Current != null && Current.Setup.Id == id ? Current : Next != null && Next.Setup.Id == id ? Next : null;
             if (fight != null) fight.Receive(type, from, r);
+        }
+
+        /// <summary>Things that a fight can do without, and that versions before 3.0 skip.</summary>
+        public static void HandleExtra(byte from, BinaryReader r)
+        {
+            int id = r.ReadInt32();
+            Fight fight = Current != null && Current.Setup.Id == id ? Current : Next != null && Next.Setup.Id == id ? Next : null;
+            if (fight != null) fight.ReceiveExtra(from, r);
         }
     }
 
@@ -200,13 +213,14 @@ namespace NeverseenCoop
         public bool IsLeader { get { return leader == Session.Me; } }
         public FighterHero Hero { get { return Manager.hero; } }
         /// <summary>More players, stronger enemies. Whoever left the fight no longer counts from the next wave on.</summary>
-        public float HpScale { get { return 1f + Setup.HpPerPlayer * (Party.Count - 1); } }
-        public float PowerScale { get { return 1f + Setup.PowerPerPlayer * (Party.Count - 1); } }
+        public float HpScale { get { return (1f + Setup.HpPerPlayer * (Party.Count - 1)) * Danger.Health(Setup.Danger); } }
+        public float PowerScale { get { return (1f + Setup.PowerPerPlayer * (Party.Count - 1)) * Danger.Power(Setup.Danger); } }
         public bool LocalHeroDown { get { return Built && !Over && Hero != null && Hero.State.Dead; } }
 
         public Fight(BattleSetup setup)
         {
             Setup = setup;
+            HitPower = 1f;
             Party = new List<byte>(setup.Party);
             leader = setup.Leader;
             Returning = setup.Returning;
@@ -368,6 +382,7 @@ namespace NeverseenCoop
             loadDeadline = Time.realtimeSinceStartup + 30f;
             loaded.Add(Session.Me);
             Announce(Msg.Ready, null);
+            TellSpeed();
             foreach (Queued q in early)
                 using (BinaryReader r = new BinaryReader(new MemoryStream(q.Body))) Execute(q.Type, q.From, r);
             early.Clear();
@@ -420,7 +435,7 @@ namespace NeverseenCoop
         /// <summary>Returns true when the game may really create the wave now.</summary>
         public bool AllowCreateWave()
         {
-            if (creatingWave) return true;
+            if (creatingWave) { ForgetChampion(); return true; }
             if (!IsLeader) { waveWanted = true; return false; }
             foreach (byte id in new List<byte>(Party))
             {
@@ -435,6 +450,7 @@ namespace NeverseenCoop
                 Remove(id);
             }
             WaitingFor = null;
+            if (!Hero.Anim.IsPlayingType("attackOmnisoul")) ForgetChampion(); // Otherwise the game postpones the wave.
             return true;
         }
 
@@ -445,6 +461,7 @@ namespace NeverseenCoop
             waitingForWave = true;
             waveDeadline = -1f;
             if (!IsLeader || creatingWave) return;
+            PickChampion();
             Announce(Msg.Wave, w =>
             {
                 w.Write(Manager.waveNum);
@@ -468,6 +485,7 @@ namespace NeverseenCoop
             finally { creatingWave = false; }
             for (int i = 0; i < Manager.Enemies.Count && i < wave.Hp.Length; i++) Manager.Enemies[i].HealthPool.Set(wave.Hp[i]);
             CatchUpWave();
+            ShowChampion();
         }
 
         private bool ReadyForWave(byte player)
@@ -804,7 +822,9 @@ namespace NeverseenCoop
                     }
                     else
                     {
-                        success = target.GetHit(attacker);
+                        if (attacker is FighterHero && target is FighterEnemy) AimCombo();
+                        try { success = target.GetHit(attacker); }
+                        finally { HitPower = 1f; }
                         if (hero != null && !hero.State.Dead && hero.HealthPool.Ratio <= 0.5f && !hero.Status.Manager.Has(StatusId.Regen)
                             && hero.TryRing(RingEffect.RegenChance, RingStats.Instance.RegenChance)) hero.Status.AddStatus(Status.Regen5, 1f);
                     }
@@ -813,6 +833,7 @@ namespace NeverseenCoop
                 action.Fx.OnActionHit(attacker, target, success, dodge.success);
                 byte flags = (byte)((success ? 1 : 0) | (dodge.success ? 2 : 0) | (block.success ? 4 : 0) | (block.counter ? 8 : 0) | (action.SuperCritical ? 16 : 0));
                 Announce(Msg.Hit, w => { w.Write(IdOf(attacker)); w.Write(IdOf(target)); w.Write(flags); });
+                CountHit(attacker, target, success, dodge.success || block.success);
             }
             FighterHero me = attacker as FighterHero;
             if (me != null)
@@ -842,6 +863,7 @@ namespace NeverseenCoop
             if (attacker == null || target == null || attacker.ActionManager.CurrData == null) return;
             bool success = (flags & 1) != 0, dodged = (flags & 2) != 0, blocked = (flags & 4) != 0;
             attacker.ActionManager.SuperCritical = (flags & 16) != 0;
+            CountHit(attacker, target, success, dodged || blocked);
             if (blocked)
             {
                 if (Puppet.PlayerOf(target) != null) Puppet.ShowBlocked(target);
@@ -863,7 +885,7 @@ namespace NeverseenCoop
             float left = f.HealthPool.Curr, counted = who == Nobody ? 0f : Mathf.Clamp(value, 0f, left);
             bool lastPhase = !(f is FighterEnemy) || ((FighterEnemy)f).Id != NpcId.Soph || ((FighterEnemy)f).Phase == 2;
             bool kill = counted > 0f && value >= left && lastPhase;
-            Credit(who, counted, kill);
+            Credit(who, counted, kill, f);
             Announce(Msg.Hp, w => { w.Write(IdOf(f)); w.Write(value); w.Write((byte)type); w.Write(who); w.Write(counted); w.Write(kill); });
         }
 
@@ -1083,7 +1105,7 @@ namespace NeverseenCoop
                 value = r.ReadSingle();
                 look = (DmgText)r.ReadByte();
                 byte by = r.ReadByte();
-                Credit(by, r.ReadSingle(), r.ReadBoolean());
+                Credit(by, r.ReadSingle(), r.ReadBoolean(), f);
             }
             if (f == null || f.State.Dead) return;
             Applying = true;

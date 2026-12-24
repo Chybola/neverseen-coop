@@ -33,7 +33,9 @@ namespace NeverseenCoop
         public static void Count(string name, bool won)
         {
             Against(name)[won ? 0 : 1]++;
-            if (won) Won++;
+            if (!won) return;
+            Won++;
+            Feats.Add(Feat.Duels);
         }
 
         /// <summary>A place the challenger has already seen, so that a duel never shows what comes later in the story.</summary>

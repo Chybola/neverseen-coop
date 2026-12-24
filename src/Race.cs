@@ -12,6 +12,7 @@ namespace NeverseenCoop
     /// <summary>
     /// A race in the training camp: everybody does the same training for a minute, and the longest combo wins. The training itself is the
     /// game's own, so points and experience count as always. Everyone keeps their own time from the moment their training really begins.
+    /// The other kind of contest happens at a lake: two minutes, and the most fish win. That one came with version 3.0.
     /// </summary>
     public static class Race
     {
@@ -21,7 +22,10 @@ namespace NeverseenCoop
 
         public class Runner { public string Name; public Color Color; public int Best, Now; public bool Here, Done; }
 
-        private const float Length = 60f, CountDown = 3f;
+        /// <summary>Stands in the place of a training when it is about fish.</summary>
+        public const int Lake = 5;
+        private const float TrainingLength = 60f, LakeLength = 120f, CountDown = 3f;
+        private static string spot = "";
 
         private static int counter, id, sent;
         private static byte leader;
@@ -40,7 +44,15 @@ namespace NeverseenCoop
         /// <summary>No time for a fight now.</summary>
         public static bool Busy { get { return At >= Step.Asking && At <= Step.Running; } }
 
-        public static string TrainingName { get { return Records.TrainingName(Training); } }
+        public static bool AtLake { get { return Training == Lake; } }
+        private static float Length { get { return AtLake ? LakeLength : TrainingLength; } }
+        private static ScenesId Place { get { return AtLake ? ScenesId.Fishing : ScenesId.Training; } }
+
+        public static string TrainingName { get { return AtLake ? Txt.T("Zawody wędkarskie", "Fishing contest") : Records.TrainingName(Training); } }
+        public static string About
+        {
+            get { return AtLake ? Txt.T("120 sekund, wygrywa najwięcej ryb.", "120 seconds, the most fish win.") : Txt.T("60 sekund, wygrywa najdłuższe combo.", "60 seconds, the longest combo wins."); }
+        }
 
         /// <summary>Seconds left, or until it starts. -1 while the clock does not run yet.</summary>
         public static int Clock
@@ -58,13 +70,29 @@ namespace NeverseenCoop
             get { return Game.Scene == ScenesId.Training && Game.NothingOpen && !MainTraining.Running && !TrainingResult.Running && MainTraining.UI != null; }
         }
 
-        public static bool CanAsk { get { return !Busy && InCamp && Rivals().Count > 0; } }
+        /// <summary>We stand at a lake and could start fishing.</summary>
+        public static bool AtShore
+        {
+            get { return Game.Scene == ScenesId.Fishing && Game.NothingOpen && Game.Save.stagesState.Location.StartsWith("Fishing"); }
+        }
 
-        private static List<byte> Rivals()
+        public static bool CanAsk { get { return !Busy && (InCamp && HasRival(false) || AtShore && HasRival(true)); } }
+
+        private static bool Fits(PlayerInfo p, bool lake)
+        {
+            return p.Id != Session.Me && p.HasHero && p.CanJoin && p.Version.Length > 0 && (!lake || p.Knows(3));
+        }
+
+        private static bool HasRival(bool lake)
+        {
+            foreach (PlayerInfo p in Session.Players.Values) if (Fits(p, lake)) return true;
+            return false;
+        }
+
+        private static List<byte> Rivals(bool lake)
         {
             List<byte> list = new List<byte>();
-            foreach (PlayerInfo p in Session.Players.Values)
-                if (p.Id != Session.Me && p.HasHero && p.CanJoin && p.Version.Length > 0) list.Add(p.Id);
+            foreach (PlayerInfo p in Session.Players.Values) if (Fits(p, lake)) list.Add(p.Id);
             return list;
         }
 
@@ -86,19 +114,20 @@ namespace NeverseenCoop
 
         public static void Ask(int training)
         {
-            if (Busy || !Unlocked(training)) return;
-            List<byte> rivals = Rivals();
+            if (Busy || (training == Lake ? !AtShore : !Unlocked(training))) return;
+            List<byte> rivals = Rivals(training == Lake);
             Decline();
             Reset();
             if (rivals.Count == 0) { Overlay.Toast(Txt.T("Nikt nie ma teraz czasu na wyścig", "Nobody has time for a race right now"), false); return; }
             id = (Session.Me + 1) * 100000 + ++counter;
             leader = Session.Me;
             Training = training;
+            spot = AtLake ? Game.Save.stagesState.Location : "";
             At = Step.Asking;
             foreach (byte rival in rivals)
             {
                 Answers[rival] = Lobby.Answer.Waiting;
-                Tell(rival, Word.Ask, w => w.Write((byte)training));
+                Tell(rival, Word.Ask, w => { w.Write((byte)training); w.Write(spot); });
             }
         }
 
@@ -188,7 +217,7 @@ namespace NeverseenCoop
         /// <summary>False when we are not in the race that the leader describes.</summary>
         private static bool ReadRunners(BinaryReader r)
         {
-            Training = Mathf.Clamp(r.ReadByte(), 0, Records.Trainings.Length - 1);
+            Training = Mathf.Clamp(r.ReadByte(), 0, Lake);
             Runners.Clear();
             for (int n = r.ReadByte(); n > 0; n--) Enter(r.ReadByte());
             return Runners.ContainsKey(Session.Me);
@@ -201,7 +230,9 @@ namespace NeverseenCoop
             if (word == Word.Ask)
             {
                 byte training = r.ReadByte();
-                if (training >= Records.Trainings.Length) return;
+                if (training > Lake) return;
+                string where = Session.HasMore(r) ? r.ReadString() : "";
+                if (training == Lake && !where.StartsWith("Fishing")) return;
                 if (Busy || Invited || !Game.CanBeInvited || Lobby.Gathering || Lobby.Invited != null)
                 {
                     Session.Send(Msg.Race, from, w => { w.Write((byte)Word.Answer); w.Write(about); w.Write(false); });
@@ -211,6 +242,7 @@ namespace NeverseenCoop
                 id = about;
                 Asker = leader = from;
                 Training = training;
+                spot = where;
                 Invited = true;
                 Overlay.Ping();
                 return;
@@ -297,9 +329,11 @@ namespace NeverseenCoop
                     At = Step.Over;
                     deadline = now + 25f;
                     Overlay.Ping();
+                    if (Runners.Count > 1 && Winner == Runners[Session.Me].Name && Runners[Session.Me].Best > 0) Feats.Add(Feat.Races);
+                    if (leader == Session.Me) Goals.Count(Goal.Races);
                     break;
                 case Step.Over:
-                    if (now > deadline || Game.Scene != ScenesId.Training || MainTraining.Running) Reset();
+                    if (now > deadline || Game.Scene != Place || MainTraining.Running) Reset();
                     break;
             }
         }
@@ -308,17 +342,21 @@ namespace NeverseenCoop
         {
             if (!here)
             {
-                if (InCamp && (HeroMenu.Instance == null || !HeroMenu.Instance.isActiveAndEnabled))
+                if ((AtLake ? AtShore && Game.Save.stagesState.Location == spot : InCamp) && (HeroMenu.Instance == null || !HeroMenu.Instance.isActiveAndEnabled))
                 {
                     here = true;
-                    if (MainTraining.UI.TopMenu.IsOpen) { MainTraining.TweenCamera(MainStats.None, 0.3f); MainTraining.UI.TopMenu.Close(); }
+                    if (!AtLake && MainTraining.UI.TopMenu.IsOpen) { MainTraining.TweenCamera(MainStats.None, 0.3f); MainTraining.UI.TopMenu.Close(); }
                     Runners[Session.Me].Here = true;
                     if (leader != Session.Me) Tell(leader, Word.Here, null);
                 }
                 else if (now >= nextWalk && !ScenesManager.Transitioning)
                 {
                     nextWalk = now + 3f;
-                    if (Game.Scene != ScenesId.Training) Game.Navigate(ScenesId.Training);
+                    if (Game.Scene != Place || AtLake && Game.Save.stagesState.Location != spot)
+                    {
+                        if (AtLake) Game.Save.stagesState.Location = spot;
+                        Game.Navigate(Place);
+                    }
                     else if (HeroMenu.Instance != null && HeroMenu.Instance.isActiveAndEnabled) HeroMenu.Instance.Close();
                 }
             }
@@ -346,15 +384,30 @@ namespace NeverseenCoop
 
         private static void Begin()
         {
+            At = Step.Running;
+            if (AtLake) { ends = Time.realtimeSinceStartup + Length; return; }
             MainTraining camp = Whereabouts.Camp;
             ButtonTraining card = !InCamp || camp == null ? null : Array.Find(MainTraining.UI.ButtonsTraining, b => b.Stats == Records.Trainings[Training]);
-            At = Step.Running;
             if (card == null) { Finish(); return; }
             camp.start(card);
         }
 
+        /// <summary>We just pulled a fish out of the water.</summary>
+        public static void OnFish()
+        {
+            if (At != Step.Running || !AtLake) return;
+            Runner me = Runners[Session.Me];
+            me.Best = ++me.Now;
+            SendScore(me);
+        }
+
         private static void Run(float now)
         {
+            if (AtLake)
+            {
+                if (now >= ends || Game.Scene != ScenesId.Fishing) Finish();
+                return;
+            }
             MainTraining camp = Whereabouts.Camp;
             if (camp == null || !MainTraining.Running || MainTraining.Current != Records.Trainings[Training]) { Finish(); return; }
             TrainingManager training = camp.managers[MainTraining.Current];

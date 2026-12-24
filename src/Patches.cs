@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Combat;
+using Fishing;
 using HarmonyLib;
 using Hero;
 using Merc;
@@ -27,6 +28,7 @@ namespace NeverseenCoop
                 MercStateStru m = mercs[id];
                 mercs[id] = new MercStateStru { Unlocked = m.Unlocked, RestCnt = m.RestCnt, ContractCnt = m.ContractCnt, NbContractDone = m.NbContractDone };
             }
+            Feats.Load();
         }
     }
 
@@ -195,9 +197,10 @@ namespace NeverseenCoop
             return true;
         }
 
-        private static void Postfix(CombatManager __instance, int __state)
+        private static void Postfix(CombatManager __instance, bool victory, int __state)
         {
             if (!Battle.On) return;
+            if (!Battle.Current.Over) Battle.Current.CountEnd(victory);
             Battle.Current.Over = true;
             // A friend's copy may have finished a moment earlier and already sent us the next stage, which must not count twice.
             if (__state >= 0) __instance.endlessState.StageIndex = Mathf.Max(__state, Battle.Current.Setup.EndlessIndex + 1);
@@ -280,7 +283,19 @@ namespace NeverseenCoop
     [HarmonyPatch(typeof(XpHero), "increaseCoef", MethodType.Getter)]
     internal static class CatchUpPatch
     {
-        private static void Postfix(ref float __result) { __result *= 1f + CatchUp.Mine; }
+        private static void Postfix(ref float __result) { __result *= 1f + CatchUp.Mine + Together.Bonus; }
+    }
+
+    [HarmonyPatch(typeof(MainFishing), "onExitWater")]
+    internal static class FishPatch
+    {
+        private static void Postfix(bool withCatch)
+        {
+            if (!withCatch) return;
+            Feats.Add(Feat.Fish);
+            Goals.Count(Goal.Fish);
+            Race.OnFish();
+        }
     }
 
     // ==================================================================== duels
@@ -346,7 +361,38 @@ namespace NeverseenCoop
     [HarmonyPatch(typeof(FighterEnemy), "Power", MethodType.Getter)]
     internal static class EnemyPowerPatch
     {
-        private static void Postfix(ref float __result) { if (Battle.On) __result *= Battle.Current.PowerScale; }
+        private static void Postfix(FighterEnemy __instance, ref float __result) { if (Battle.On) __result *= Battle.Current.PowerOf(__instance); }
+    }
+
+    // ==================================================================== rewards and time
+
+    [HarmonyPatch(typeof(CombatLoot), "LootEnemy")]
+    internal static class LootEnemyPatch
+    {
+        private static void Prefix(FighterEnemy enemy) { if (Battle.On) Battle.Current.BeforeLoot(enemy); }
+        private static void Postfix() { if (Battle.On) Battle.Current.AfterLoot(); }
+    }
+
+    /// <summary>Dangerous fights and champions are worth more gold and experience.</summary>
+    [HarmonyPatch(typeof(LootFactory), "createResourceBundle")]
+    internal static class LootPatch
+    {
+        private static void Prefix(LootType type, ref float value)
+        {
+            if (Battle.On && (type == LootType.Money || type == LootType.Xp)) value *= Battle.Current.Loot;
+        }
+    }
+
+    [HarmonyPatch(typeof(SGTime), "Scale", MethodType.Getter)]
+    internal static class TimePatch
+    {
+        private static bool Prefix(ref float __result) { __result = Time.timeScale / Pace.Factor; return false; }
+    }
+
+    [HarmonyPatch(typeof(SGTime), "Scale", MethodType.Setter)]
+    internal static class SetTimePatch
+    {
+        private static bool Prefix(float value) { Time.timeScale = value * Pace.Factor; return false; }
     }
 
     // ==================================================================== actions
@@ -425,6 +471,7 @@ namespace NeverseenCoop
             if (!Battle.On) return true;
             if (Battle.Current.Muted) return false;
             if (Battle.Current.Duel && !Battle.Current.Applying) value *= Battle.Current.DuelPower;
+            if (!Battle.Current.Applying) value *= Battle.Current.HitPower;
             if (!Battle.Current.Applying) Battle.Current.SendDamage(__instance, value, type);
             return true;
         }

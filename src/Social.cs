@@ -77,6 +77,7 @@ namespace NeverseenCoop
             Lines.Add(new Line { Name = Session.NameOf(from), Text = text, Color = p == null ? Ui.Pale : p.Color });
             if (Lines.Count > Remembered) Lines.RemoveAt(0);
             Total++;
+            Marks.Bubble(from, text);
             Overlay.Toast((me ? Txt.T("Ty", "You") : Session.NameOf(from)) + ": " + text, false, 4f + text.Length / 15f, true);
         }
 
@@ -169,6 +170,15 @@ namespace NeverseenCoop
 
         /// <summary>Our results the last time we looked; null right after a hero was loaded.</summary>
         private static int[] mine;
+        private static readonly int[] fresh = new int[Count];
+        private static readonly string[] keys = Keys();
+
+        private static string[] Keys()
+        {
+            string[] list = new string[Count];
+            for (int i = 0; i < Count; i++) list[i] = Trainings[i % Trainings.Length].ToString() + Kinds[i / Trainings.Length];
+            return list;
+        }
 
         public static string TrainingName(int training) { return Loc.Get("HeroStats/Name/" + Trainings[training]); }
         public static string KindName(int kind) { return Loc.Get("Training/" + Kinds[kind]); }
@@ -177,12 +187,15 @@ namespace NeverseenCoop
 
         public static int[] Look()
         {
-            int[] now = new int[Count];
-            for (int k = 0; k < Kinds.Length; k++)
-                for (int t = 0; t < Trainings.Length; t++)
-                    now[k * Trainings.Length + t] = Kinds[k] == MedalId.Mission
-                        ? Training.MissionState.Instance.GetNum(Trainings[t]) : (int)GameStats.Get(Trainings[t].ToString() + Kinds[k]);
-            int[] before = mine;
+            bool same = mine != null;
+            for (int i = 0; i < Count; i++)
+            {
+                fresh[i] = Kinds[i / Trainings.Length] == MedalId.Mission
+                    ? Training.MissionState.Instance.GetNum(Trainings[i % Trainings.Length]) : (int)GameStats.Get(keys[i]);
+                same &= mine != null && fresh[i] == mine[i];
+            }
+            if (same) return mine;
+            int[] now = (int[])fresh.Clone(), before = mine;
             mine = now;
             if (before != null && Session.Active)
                 foreach (PlayerInfo p in Session.Players.Values)

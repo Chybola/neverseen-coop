@@ -12,7 +12,7 @@ namespace NeverseenCoop
     /// <summary>Helping a fallen friend up, and counting who did what.</summary>
     public partial class Fight
     {
-        public class Score { public string Name; public float Damage; public int Kills; }
+        public class Score { public string Name; public float Damage; public int Kills, Evades; }
 
         private const float RaisedHealth = 0.4f;
 
@@ -45,8 +45,9 @@ namespace NeverseenCoop
             else if (status == StatusId.Poison) poisonedBy[target] = who;
         }
 
-        private void Credit(byte who, float damage, bool kill)
+        private void Credit(byte who, float damage, bool kill, Fighter enemy)
         {
+            if (kill) CountKill(who, enemy);
             if (who == Nobody || Over && !kill && damage <= 0f) return;
             Score score = ScoreOf(who);
             score.Damage += damage;
@@ -103,6 +104,7 @@ namespace NeverseenCoop
         private void ShowRaise(byte by, byte who)
         {
             haveRaised.Add(by);
+            if (by == Session.Me) Feats.Add(Feat.Raises);
             Fighter helper = Find(by), fallen = Find(who);
             if (Over || fallen == null || !fallen.State.Dead) return;
             if (helper != null && !helper.State.Dead)

@@ -21,7 +21,7 @@ namespace NeverseenCoop
     [BepInPlugin("neverseen.coop", "Neverseen Co-op", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "2.1.0";
+        public const string Version = "3.0.0";
         /// <summary>Changes only when two versions could no longer play together.</summary>
         public const string Network = "2.0.0";
         public const int MaxPlayers = 4;
@@ -38,7 +38,7 @@ namespace NeverseenCoop
         private static ConfigEntry<string> lastAddress, language;
         private static ConfigEntry<float> enemyHealth, enemyPower;
         private static ConfigEntry<KeyCode> menuKey, messageKey;
-        private static ConfigEntry<bool> lookForUpdates;
+        private static ConfigEntry<bool> lookForUpdates, showFaces, showBubbles, showGoals, sounds, flash, autoAccept;
         private static Plugin instance;
 
         /// <summary>The whole game is being closed, not just a fight left.</summary>
@@ -67,6 +67,15 @@ namespace NeverseenCoop
             get { return lookForUpdates.Value; }
             set { lookForUpdates.Value = value; instance.StartCoroutine(Updates.Ask()); }
         }
+        /// <summary>The faces of friends in town and on the map.</summary>
+        public static bool ShowFaces { get { return showFaces.Value; } set { showFaces.Value = value; } }
+        public static bool ShowBubbles { get { return showBubbles.Value; } set { showBubbles.Value = value; } }
+        public static bool ShowGoals { get { return showGoals.Value; } set { showGoals.Value = value; } }
+        /// <summary>The mod's own sounds, for invitations and messages.</summary>
+        public static bool Sounds { get { return sounds.Value; } set { sounds.Value = value; } }
+        /// <summary>The button of the game in the task bar blinks when somebody needs us and another window is in front.</summary>
+        public static bool Flash { get { return flash.Value; } set { flash.Value = value; } }
+        public static bool AutoAccept { get { return autoAccept.Value; } set { autoAccept.Value = value; } }
         public static string LastAddress { get { return lastAddress.Value; } set { lastAddress.Value = value; } }
 
         private void Awake()
@@ -84,6 +93,12 @@ namespace NeverseenCoop
             messageKey = Config.Bind("Interfejs", "MessageKey", KeyCode.F5, "Klawisz szybkich wiadomosci. | Key for the quick messages.");
             lookForUpdates = Config.Bind("Interfejs", "LookForUpdates", true,
                 "Przy starcie pyta GitHub o najnowszy numer wersji moda. | Asks GitHub at the start for the newest version number of the mod.");
+            showFaces = Config.Bind("Interfejs", "ShowFaces", true, "Twarze kolegow w miasteczku i na mapie. | Faces of friends in town and on the map.");
+            showBubbles = Config.Bind("Interfejs", "ShowBubbles", true, "Wiadomosci w dymkach nad bohaterami. | Messages in bubbles over the heroes.");
+            showGoals = Config.Bind("Interfejs", "ShowGoals", true, "Cele druzyny pod lista graczy. | Goals of the party below the list of players.");
+            sounds = Config.Bind("Interfejs", "Sounds", true, "Dzwieki moda przy zaproszeniach i wiadomosciach. | Sounds of the mod for invitations and messages.");
+            flash = Config.Bind("Interfejs", "FlashTaskbar", true, "Gra miga na pasku zadan, gdy ktos Cie wola. | The game blinks in the task bar when somebody needs you.");
+            autoAccept = Config.Bind("Interfejs", "AutoAccept", false, "Dolaczaj do walk bez pytania. | Join fights without asking.");
             language = Config.Bind("Interfejs", "Jezyk", "auto", "auto, pl, en, de, fr, es, ru albo zh. | auto, pl, en, de, fr, es, ru or zh.");
             Txt.Mode = language.Value.Trim().ToLower();
             if (Array.IndexOf(Txt.Codes, Txt.Mode) < 0) Txt.Mode = "auto";
@@ -127,7 +142,10 @@ namespace NeverseenCoop
             Guard(Lobby.Update);
             Guard(Race.Update);
             Guard(Whereabouts.Update);
+            Guard(Feats.Update);
+            Guard(Goals.Update);
             Guard(Battle.Update);
+            Guard(Marks.Update);
             Guard(Overlay.Update);
         }
 

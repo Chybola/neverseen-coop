@@ -23,11 +23,51 @@ namespace NeverseenCoop
             public string Location;
             public int Level;
             public Kind Kind;
+            /// <summary>See the class Danger.</summary>
+            public int Danger;
         }
 
         private static bool passing;
+        private static float nextTry;
         private static int counter;
         private static string location;
+        private static int danger;
+
+        /// <summary>How dangerous our next fight will be. The choice stays until the session ends.</summary>
+        public static int Danger { get { return CanChooseDanger ? danger : 0; } }
+
+        /// <summary>Not in a duel, and not while somebody with an older version may come along: they would see weaker enemies than we do.</summary>
+        public static bool CanChooseDanger
+        {
+            get
+            {
+                if (Challenging) return false;
+                foreach (KeyValuePair<byte, Answer> a in Answers)
+                {
+                    PlayerInfo p = Session.Get(a.Key);
+                    if (a.Value != Answer.Declined && p != null && !p.Knows(3)) return false;
+                }
+                return true;
+            }
+        }
+
+        public static void ChooseDanger(int level)
+        {
+            danger = Mathf.Clamp(level, 0, NeverseenCoop.Danger.Count - 1);
+            if (Gathering) TellDanger();
+        }
+
+        private static void TellDanger()
+        {
+            int level = Danger;
+            Session.Send(Msg.Level, Session.All, w => { w.Write(Id); w.Write((byte)level); });
+        }
+
+        public static void HandleLevel(byte from, BinaryReader r)
+        {
+            int about = r.ReadInt32(), level = Mathf.Clamp(r.ReadByte(), 0, NeverseenCoop.Danger.Count - 1);
+            if (Invited != null && Invited.Id == about && Invited.Leader == from) Invited.Danger = level;
+        }
 
         /// <summary>We picked a stage and are waiting for the others.</summary>
         public static bool Gathering { get; private set; }
@@ -47,6 +87,7 @@ namespace NeverseenCoop
             Answers.Clear();
             Invited = null;
             Accepted = false;
+            danger = 0;
         }
 
         /// <summary>Changes the scene without asking the others again.</summary>
@@ -107,6 +148,7 @@ namespace NeverseenCoop
                 {
                     w.Write(Id); w.Write(Title); w.Write(location); w.Write(level); w.Write((byte)(Challenging ? Kind.Duel : Kind.Stage));
                 });
+            if (Danger > 0) TellDanger();
             Decline(); // After our own invitation, so that the other side still counts as gathering when it arrives.
         }
 
@@ -156,7 +198,7 @@ namespace NeverseenCoop
             BattleSetup setup = new BattleSetup
             {
                 Id = Id, Leader = Session.Me, Location = location, EndlessIndex = Game.Save.endlessState.StageIndex,
-                HpPerPlayer = Rules.Health, PowerPerPlayer = Rules.Power, Duel = Challenging
+                HpPerPlayer = Rules.Health, PowerPerPlayer = Rules.Power, Duel = Challenging, Danger = Danger
             };
             setup.Party.Add(Session.Me);
             foreach (KeyValuePair<byte, Answer> a in Answers) if (a.Value == Answer.Joined) setup.Party.Add(a.Key);
@@ -212,6 +254,11 @@ namespace NeverseenCoop
                 bool waiting = false;
                 foreach (Answer a in Answers.Values) if (a == Answer.Waiting) waiting = true;
                 if (!waiting) StartFight();
+            }
+            if (Invited != null && !Accepted && Plugin.AutoAccept && Invited.Kind == Kind.Stage && Time.realtimeSinceStartup >= nextTry && Game.CanJoinFight)
+            {
+                nextTry = Time.realtimeSinceStartup + 1f; // While we are busy with something small, it just waits.
+                Accept();
             }
             // Somebody who wandered into a shop dialog can still answer, but leaving for the title screen or a fight of their own ends it.
             if (Invited == null || Game.CanBeInvited || FromLostFight(Invited)) return;

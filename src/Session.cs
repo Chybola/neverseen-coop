@@ -12,6 +12,7 @@ namespace NeverseenCoop
     {
         Hello = 1, Welcome, Reject, PlayerLeft, Status, Ping, Bye, Rules, Say, Gift, GiftAnswer,
         More = 12, Race, Text, // Unknown to version 2.0, which skips them.
+        Card, Goals, Mark, Extra, Level, // And these to everything before 3.0.
         WorldRequest = 20, WorldFull, WorldDelta, MoneyDelta, MoneyTotal,
         Invite = 40, InviteCancel, Join, Decline, Start, Ready, Leave, Return,
         Wave = 60, WaveReady, Turn, TurnDone, Priority, Act, ActEnd, Stance,
@@ -42,6 +43,55 @@ namespace NeverseenCoop
         /// <summary>The training that is going on, as an index into Records.Trainings, or -1.</summary>
         public int Training = -1;
         public int Combo;
+
+        // Told by Msg.Card, so everybody before version 3.0 leaves these empty.
+        public float[] Feats = new float[NeverseenCoop.Feats.Count];
+        /// <summary>Has not touched the keyboard or the mouse for a while.</summary>
+        public bool Away;
+        /// <summary>We have heard their deeds before, so whatever is new in them has just happened.</summary>
+        public bool Card;
+
+        /// <summary>Changes with everything that can be seen of the hero.</summary>
+        public int Look { get; private set; }
+
+        /// <summary>This player's mod is at least this version, for example 3.</summary>
+        public bool Knows(int version)
+        {
+            int dot = Version.IndexOf('.'), major;
+            return int.TryParse(dot < 0 ? Version : Version.Substring(0, dot), out major) && major >= version;
+        }
+
+        /// <summary>A number that differs when anything of what Write sends has changed. Asked twice a second, so it creates nothing.</summary>
+        public int Print()
+        {
+            LookAgain();
+            int print = Look;
+            print = print * 31 + Name.GetHashCode();
+            print = print * 31 + Level;
+            print = print * 31 + (int)Scene;
+            print = print * 31 + (HasHero ? 1 : 0) + (CanJoin ? 2 : 0) + (InTutorial ? 4 : 0);
+            print = print * 31 + MaxHp.GetHashCode();
+            print = print * 31 + DuelsWon;
+            print = print * 31 + LostFight;
+            foreach (int record in Records) print = print * 31 + record;
+            return print;
+        }
+
+        private void LookAgain()
+        {
+            int look = Skin == null ? 0 : Skin.Count;
+            if (Skin != null)
+                foreach (KeyValuePair<string, SlotState> slot in Skin)
+                {
+                    SlotState s = slot.Value;
+                    look = look * 31 + (s.attachment == null ? 0 : s.attachment.GetHashCode());
+                    look = look * 31 + (s.defaultAttachment == null ? 0 : s.defaultAttachment.GetHashCode());
+                    look = look * 31 + (s.previousAttachment == null ? 0 : s.previousAttachment.GetHashCode());
+                    look = look * 31 + s.color.GetHashCode();
+                    look = look * 31 + (s.hidden ? 1 : 0) + (s.overHide ? 2 : 0) + (s.overShow ? 4 : 0);
+                }
+            Look = look;
+        }
 
         public Color Color { get { return Palette[Id % Palette.Length]; } }
 
@@ -92,7 +142,7 @@ namespace NeverseenCoop
             Records = new int[NeverseenCoop.Records.Count];
             for (int i = 0; i < Records.Length; i++) Records[i] = r.ReadInt32();
             int count = r.ReadInt32();
-            if (count <= 0 || count > 500) { Skin = null; return; }
+            if (count <= 0 || count > 500) { Skin = null; LookAgain(); return; }
             Skin = new Dictionary<string, SlotState>();
             for (int i = 0; i < count; i++)
             {
@@ -108,6 +158,7 @@ namespace NeverseenCoop
                 s.overShow = (flags & 4) != 0;
                 Skin[key] = s;
             }
+            LookAgain();
         }
 
         /// <summary>A private copy, so that an animated stand-in can hide weapons without touching the shared data.</summary>
@@ -148,7 +199,9 @@ namespace NeverseenCoop
         /// <summary>How we came in, to do the same again after a lost connection. Only a guest has one.</summary>
         private static Func<ITransport> way;
         private static Pass mine;
-        private static int lastStatusHash;
+        private static int lastStatus;
+        private static readonly MemoryStream parcel = new MemoryStream();
+        private static readonly BinaryWriter parcelWriter = new BinaryWriter(parcel);
         private static bool forceStatus, ranInBackground;
 
         public static readonly SortedDictionary<byte, PlayerInfo> Players = new SortedDictionary<byte, PlayerInfo>();
@@ -249,6 +302,9 @@ namespace NeverseenCoop
             Lobby.Reset();
             Race.Reset();
             Whereabouts.TellAgain();
+            Feats.TellAgain();
+            Goals.Reset();
+            Marks.Reset();
             Gifts.Reset();
             Battle.OnSessionClosed();
             WorldSync.Reset();
@@ -334,13 +390,11 @@ namespace NeverseenCoop
         {
             PlayerInfo me = Players[Me];
             Game.FillLocalInfo(me);
-            byte[] body = Pack(me.Write);
-            int hash = 17;
-            foreach (byte b in body) hash = hash * 31 + b;
-            if (hash == lastStatusHash && !forceStatus) return;
-            lastStatusHash = hash;
+            int print = me.Print();
+            if (print == lastStatus && !forceStatus) return;
+            lastStatus = print;
             forceStatus = false;
-            Send(Msg.Status, All, w => w.Write(body));
+            Send(Msg.Status, All, me.Write);
         }
 
         public static byte[] Pack(Action<BinaryWriter> write)
@@ -354,16 +408,22 @@ namespace NeverseenCoop
             }
         }
 
+        /// <summary>Like Pack, but in one buffer that is used again and again.</summary>
+        private static byte[] PackMessage(Msg type, byte to, Action<BinaryWriter> write)
+        {
+            parcel.SetLength(0);
+            parcelWriter.Write((byte)type);
+            parcelWriter.Write(Me);
+            parcelWriter.Write(to);
+            if (write != null) write(parcelWriter);
+            parcelWriter.Flush();
+            return parcel.ToArray();
+        }
+
         public static void Send(Msg type, byte to, Action<BinaryWriter> write)
         {
-            if (transport == null || (to == Me && Active)) return;
-            byte[] packet = Pack(w =>
-            {
-                w.Write((byte)type);
-                w.Write(Me);
-                w.Write(to);
-                if (write != null) write(w);
-            });
+            if (transport == null || (to == Me && Active) || (IsHost && playerToConn.Count == 0)) return;
+            byte[] packet = PackMessage(type, to, write);
             if (!IsHost) { transport.Send(0, packet); return; }
             Forward(packet, to, Me);
         }
@@ -523,6 +583,8 @@ namespace NeverseenCoop
             byte[] status = Pack(w => { w.Write((byte)Msg.Status); w.Write(id); w.Write(All); Players[id].Write(w); });
             Forward(status, All, id);
             Whereabouts.TellAgain();
+            Feats.TellAgain();
+            Goals.TellAgain();
             Overlay.Toast(Txt.T("Dołącza nowy gracz", "A new player is joining"), false);
         }
 
@@ -566,6 +628,7 @@ namespace NeverseenCoop
                     {
                         Players[from] = info = new PlayerInfo { Id = from };
                         Whereabouts.TellAgain();
+                        Feats.TellAgain();
                     }
                     bool wasHere = info.HasHero;
                     int[] records = info.Records;
@@ -589,6 +652,21 @@ namespace NeverseenCoop
                     break;
                 case Msg.Race:
                     Race.Handle(from, r);
+                    break;
+                case Msg.Card:
+                    Feats.Handle(from, r);
+                    break;
+                case Msg.Goals:
+                    Goals.Handle(from, r);
+                    break;
+                case Msg.Mark:
+                    Marks.Handle(from, r);
+                    break;
+                case Msg.Extra:
+                    Battle.HandleExtra(from, r);
+                    break;
+                case Msg.Level:
+                    Lobby.HandleLevel(from, r);
                     break;
                 case Msg.Gift:
                 case Msg.GiftAnswer:

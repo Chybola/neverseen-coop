@@ -130,6 +130,7 @@ namespace NeverseenCoop
             Announce(Msg.Back, w => { w.Write(id); w.Write(slot); w.Write(health); w.Write(raised); });
             TakeBack(id, slot, health, raised);
             SendTo(id, Msg.Snapshot, WriteSnapshot);
+            TellChampion(id);
             waitingForWave = true;
             waveDeadline = Time.realtimeSinceStartup + 20f;
         }
@@ -179,6 +180,7 @@ namespace NeverseenCoop
                 hero.HealthPool.Curr = health * hero.HealthPool.Max;
                 if (health > 0f) Revive(hero, health * hero.HealthPool.Max);
             }
+            TellSpeed();
             Overlay.Toast(info.Name + Txt.T(" wraca do walki!", " is back in the fight!"), false);
         }
 

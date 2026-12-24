@@ -16,20 +16,21 @@ namespace NeverseenCoop
     /// </summary>
     public static class Whereabouts
     {
-        private class Face { public RectTransform Node; public Func<Vector3> Where; public float Shift; }
+        private class Face { public byte Player; public RectTransform Node; public Func<Vector3> Where; public float Shift; }
 
-        private const float Every = 0.3f, Size = 64f;
+        private const float Every = 0.3f, Size = 64f, LookEvery = 0.4f, LongEnough = 20f;
 
         private static readonly UiView view = new UiView(() => Ui.Hud);
         private static readonly List<Face> faces = new List<Face>();
-        private static float next;
-        private static string last;
+        private static float next, nextLook, trainingSince;
+        private static bool untold = true;
+        private static readonly Dictionary<PlayerInfo, Func<Vector3>> places = new Dictionary<PlayerInfo, Func<Vector3>>();
         private static MainTraining camp;
         private static MainTown town;
         private static MainMap map;
 
         /// <summary>Somebody new is here and has not heard from us yet.</summary>
-        public static void TellAgain() { last = null; }
+        public static void TellAgain() { untold = true; }
 
         public static void Update()
         {
@@ -37,13 +38,21 @@ namespace NeverseenCoop
             if (!Session.Active || Time.realtimeSinceStartup < next) return;
             next = Time.realtimeSinceStartup + Every;
             PlayerInfo me = Session.Get(Session.Me);
+            string spot = Game.InWorld ? Game.Save.stagesState.Location ?? "" : "";
+            int training = MainTraining.Running ? Array.IndexOf(Records.Trainings, MainTraining.Current) : -1;
+            int combo = training < 0 || Camp == null ? 0 : Camp.progress.Combo;
+            if (!untold && spot == me.Spot && training == me.Training && combo == me.Combo) return;
+            if (training != me.Training)
+            {
+                // Starting and stopping at once is no training.
+                if (me.Training >= 0 && Time.realtimeSinceStartup - trainingSince > LongEnough) Goals.Count(Goal.Trainings);
+                trainingSince = Time.realtimeSinceStartup;
+            }
+            untold = false;
             me.Version = Plugin.Version;
-            me.Spot = Game.InWorld ? Game.Save.stagesState.Location ?? "" : "";
-            me.Training = MainTraining.Running ? Array.IndexOf(Records.Trainings, MainTraining.Current) : -1;
-            me.Combo = me.Training < 0 || Camp == null ? 0 : Camp.progress.Combo;
-            string now = me.Spot + "/" + me.Training + "/" + me.Combo;
-            if (now == last) return;
-            last = now;
+            me.Spot = spot;
+            me.Training = training;
+            me.Combo = combo;
             Session.Send(Msg.More, Session.All, w => { w.Write(me.Version); w.Write(me.Spot); w.Write((sbyte)me.Training); w.Write(me.Combo); });
         }
 
@@ -54,6 +63,22 @@ namespace NeverseenCoop
                 if (camp == null && Game.Scene == ScenesId.Training) camp = UnityEngine.Object.FindObjectOfType<MainTraining>();
                 return camp;
             }
+        }
+
+        public static MainMap Map
+        {
+            get
+            {
+                if (map == null && Game.Scene == ScenesId.Map) map = UnityEngine.Object.FindObjectOfType<MainMap>();
+                return map;
+            }
+        }
+
+        /// <summary>A point above the face of a friend on our screen, when it is shown.</summary>
+        public static Vector2? FaceOf(byte player)
+        {
+            foreach (Face f in faces) if (f.Player == player && f.Node != null) return f.Node.anchoredPosition + new Vector2(0f, Size + 32f);
+            return null;
         }
 
         public static void Handle(byte from, BinaryReader r)
@@ -72,13 +97,16 @@ namespace NeverseenCoop
         public static void Show(bool covered)
         {
             ScenesId here = Game.Scene;
-            if (covered || !Session.Active || !Game.InWorld || (here != ScenesId.Town && here != ScenesId.Map) || !UISettings.UIClear())
+            if (covered || !Plugin.ShowFaces || !Session.Active || !Game.InWorld || (here != ScenesId.Town && here != ScenesId.Map) || !UISettings.UIClear())
             {
                 view.Hide();
                 faces.Clear();
+                nextLook = 0f;
                 return;
             }
-            Dictionary<PlayerInfo, Func<Vector3>> places = new Dictionary<PlayerInfo, Func<Vector3>>();
+            if (Time.realtimeSinceStartup < nextLook) return;
+            nextLook = Time.realtimeSinceStartup + LookEvery;
+            places.Clear();
             string state = "";
             foreach (PlayerInfo p in Session.Players.Values)
             {
@@ -100,7 +128,7 @@ namespace NeverseenCoop
                     node.pivot = new Vector2(0.5f, 0f);
                     Ui.Portrait(Ui.Node(node, "Face", 0f, 0f, Size, Size), place.Key);
                     Ui.Outline(Ui.Write(Ui.Node(node, "Name", -60f, Size - 2f, Size + 120f, 30f), place.Key.Name, 24, place.Key.Color, Ui.Look.Bold, TextAnchor.MiddleCenter), 2f);
-                    faces.Add(new Face { Node = node, Where = place.Value });
+                    faces.Add(new Face { Player = place.Key.Id, Node = node, Where = place.Value });
                 }
                 // Friends in the same place stand next to each other.
                 foreach (Face f in faces)
@@ -115,12 +143,14 @@ namespace NeverseenCoop
         /// <summary>The camera moves in both places, so the faces go along in every frame.</summary>
         private static void Follow()
         {
-            if (faces.Count == 0 || Camera.main == null) return;
+            if (faces.Count == 0) return;
+            Camera camera = Camera.main;
+            if (camera == null) return;
             foreach (Face f in faces)
             {
                 if (f.Node == null) continue;
                 Vector2 at;
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(Ui.Hud, Camera.main.WorldToScreenPoint(f.Where()), null, out at);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(Ui.Hud, camera.WorldToScreenPoint(f.Where()), null, out at);
                 f.Node.anchoredPosition = at + new Vector2(f.Shift, 0f);
             }
         }
@@ -148,8 +178,7 @@ namespace NeverseenCoop
         private static Func<Vector3> OnMap(PlayerInfo p, out string name)
         {
             name = p.Spot;
-            if (map == null) map = UnityEngine.Object.FindObjectOfType<MainMap>();
-            if (map == null || map.graphManager.vertices == null || string.IsNullOrEmpty(p.Spot)) return null;
+            if (Map == null || map.graphManager.vertices == null || string.IsNullOrEmpty(p.Spot)) return null;
             Vertex stop = map.graphManager.Get(p.Spot);
             if (stop == null || !stop.gameObject.activeInHierarchy) return null;
             Transform t = stop.transform;

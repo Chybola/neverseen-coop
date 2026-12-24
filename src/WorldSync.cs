@@ -44,6 +44,25 @@ namespace NeverseenCoop
             return w;
         }
 
+        /// <summary>The save has something that this copy lacks. Asked all the time, so it creates nothing.</summary>
+        public bool IsBehind()
+        {
+            if (Lacks(Home, Game.Save.homeState.State) || Lacks(Town, Game.Save.townState.State) || Lacks(Trainings, Game.Save.trainingState.Unlocked)) return true;
+            foreach (KeyValuePair<string, MercStateStru> merc in Game.Save.mercState.State) if (merc.Value.Unlocked && !Mercs.Contains(merc.Key)) return true;
+            foreach (KeyValuePair<string, StageStateStru> stage in Game.Save.stagesState.State)
+            {
+                int before;
+                if (stage.Value.State != StageState.Locked && (!Stages.TryGetValue(stage.Key, out before) || before < (int)stage.Value.State)) return true;
+            }
+            return Game.Save.trainingState.CampLevel > Camp || Game.Save.endlessState.StageIndex > Endless || Game.Save.museumStash.SharePercent > MuseumShare;
+        }
+
+        private static bool Lacks(HashSet<string> set, Dictionary<string, bool> source)
+        {
+            foreach (KeyValuePair<string, bool> entry in source) if (entry.Value && !set.Contains(entry.Key)) return true;
+            return false;
+        }
+
         private static void AddTrue(HashSet<string> set, Dictionary<string, bool> source)
         {
             foreach (KeyValuePair<string, bool> entry in source) if (entry.Value) set.Add(entry.Key);
@@ -290,6 +309,7 @@ namespace NeverseenCoop
 
         private static void SendAdded()
         {
+            if (!known.IsBehind()) { spent = 0f; return; }
             World current = World.Capture();
             World added = current.Since(known);
             known = current;

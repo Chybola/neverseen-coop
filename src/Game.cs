@@ -133,6 +133,7 @@ namespace NeverseenCoop
         public static void Write(int slot)
         {
             string path = SaveSystem.path + slot, fresh = path + ".new";
+            if (SaveSystem.buffer.Contains("\"heroName\"")) Feats.Store(); // An emptied slot has neither a hero nor deeds.
             string data = SaveSystem.buffer.Remove(SaveSystem.buffer.Length - 1) + "}";
             SaveSystem.buffer = "{";
             SaveSystem.lastLoadedSlot = -1;
@@ -222,6 +223,7 @@ namespace NeverseenCoop
         public static string Place(PlayerInfo p)
         {
             if (p.InTutorial) return T("samouczek", "tutorial");
+            if (p.Away) return T("zaraz wraca", "away");
             if (p.Training >= 0) return Records.TrainingName(p.Training) + ": " + p.Combo;
             switch (p.Scene)
             {
