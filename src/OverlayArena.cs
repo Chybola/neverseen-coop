@@ -98,8 +98,8 @@ namespace NeverseenCoop
             side.name = "Hunt";
             UiButton go = Ui.Button(side, Txt.T("DO WALKI!", "TO BATTLE!"), "ButtonRed", 30, Do(delegate { IsOpen = false; Lobby.Hunt(boss); }));
             if (!SomebodyFree(4) || !Game.CanBeInvited) go.Off();
-            w.Body.Text(Txt.T("Dużo życia, co trzecia tura to cios we wszystkich, a poniżej połowy życia szał. Nagroda: dużo złota i 30% poziomu.",
-                "Lots of health, every third turn hits everybody, and below half of its health it rages. Your reward: lots of gold and 30% of a level."), 26, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 18f);
+            w.Body.Text(Txt.T("Ma dużo życia, co trzecią rundę bije wszystkich naraz, a poniżej połowy życia wpada w szał. Nagroda: dużo złota i 30% poziomu.",
+                "It has lots of health, hits everybody at once every third round, and rages below half of its health. Your reward: lots of gold and 30% of a level."), 26, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 18f);
         }
 
         // ---------------------------------------------------------------- two against two
