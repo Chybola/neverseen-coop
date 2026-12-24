@@ -107,7 +107,8 @@ RAZEM NA WYSPIE
 
 - F5 otwiera czat. Naciśnij Enter, napisz i wyślij Enterem. Gotowy tekst,
   na przykład "Chodź na walkę!", wybierz myszką albo klawiszem od 1 do 8.
-  Sześć obrazków obok to emotki, które pojawiają się nad Twoim bohaterem.
+  Sześć obrazków obok to emotki, które pojawiają się nad Twoim
+  bohaterem, a w miasteczku przy imieniu.
 - Środkowy przycisk myszy pokazuje miejsce w miasteczku albo na mapie.
 - Twarze kolegów pokazują, w którym są budynku i gdzie stoją na mapie.
 - WYŚCIG w obozie treningowym: wszyscy robią ten sam trening przez 60 sekund,

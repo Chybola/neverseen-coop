@@ -42,7 +42,7 @@ Everyone makes their own hero. Gold, home, camp, town and map progress are share
 - **Duels** between two players, without potions and with nothing at stake but the win.
 - **2 against 2** for four players, and a **tournament** for three or four: everybody fights everybody, and the winner gets half a level.
 - **Watch a friend's fight** live when you are not part of it.
-- **Chat** (F5): write a message, or pick a ready one such as "Come and fight!" that everyone reads in their own language. Six **emotes** appear above your hero.
+- **Chat** (F5): write a message, or pick a ready one such as "Come and fight!" that everyone reads in their own language. Six **emotes** appear above your hero, and in town beside your name.
 - **Point at things**: the middle mouse button marks a place in town, on the map, or an enemy for everybody.
 - **Friends on the island**: their faces show which building they are in, and where they are on the map. What they write appears in a bubble above them.
 - **Team goals**: three at a time, for gold and experience. Whatever any of you does counts.

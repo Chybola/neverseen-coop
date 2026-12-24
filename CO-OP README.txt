@@ -106,7 +106,8 @@ TOGETHER ON THE ISLAND
 
 - F5 opens the chat. Press Enter, write, and Enter sends it. For a ready
   message such as "Come and fight!" click it or press a key from 1 to 8. The six
-  pictures there are emotes, which appear above your hero.
+  pictures there are emotes, which appear above your
+  hero, and in town beside your name.
 - The middle mouse button points at a place in town or on the map.
 - Faces of your friends show which building they are in, and where they are
   on the map.
