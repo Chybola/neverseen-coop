@@ -125,7 +125,10 @@ namespace NeverseenCoop
     {
         public const byte All = 255;
         public const byte HostId = 0;
-        private const float TimeoutSeconds = 30f, HandshakeSeconds = 20f;
+        private const float TimeoutSeconds = 30f, HandshakeSeconds = 20f, HelloEvery = 4f, RetryFor = 60f, RetryEvery = 5f;
+
+        /// <summary>Lets the host recognise a guest who comes back after a lost connection.</summary>
+        private struct Pass { public int Key, Visit; }
 
         private static ITransport transport;
         private static readonly Dictionary<int, byte> connToPlayer = new Dictionary<int, byte>();
@@ -133,7 +136,11 @@ namespace NeverseenCoop
         private static readonly Dictionary<byte, float> lastHeard = new Dictionary<byte, float>();
         /// <summary>Connections that have not introduced themselves yet, and since when.</summary>
         private static readonly Dictionary<int, float> strangers = new Dictionary<int, float>();
-        private static float nextPing, nextStatus, joiningSince;
+        private static readonly Dictionary<byte, Pass> passes = new Dictionary<byte, Pass>();
+        private static float nextPing, nextStatus, joiningSince, nextHello, retryUntil, nextTry;
+        /// <summary>How we came in, to do the same again after a lost connection. Only a guest has one.</summary>
+        private static Func<ITransport> way;
+        private static Pass mine;
         private static int lastStatusHash;
         private static bool forceStatus, ranInBackground;
 
@@ -142,7 +149,11 @@ namespace NeverseenCoop
         public static bool IsHost { get; private set; }
         /// <summary>Connected (or hosting) and past the handshake.</summary>
         public static bool Active { get; private set; }
-        public static bool Connecting { get { return transport != null && !Active; } }
+        public static bool Connecting { get { return transport != null && !Active && !Reconnecting; } }
+        /// <summary>The connection broke and we are trying to get back in. The player keeps playing meanwhile.</summary>
+        public static bool Reconnecting { get; private set; }
+        /// <summary>Differs from one hosted game to the next.</summary>
+        public static int Number { get; private set; }
         public static ITransport Transport { get { return transport; } }
         public static SteamTransport Steam { get { return transport as SteamTransport; } }
 
@@ -165,26 +176,38 @@ namespace NeverseenCoop
             IsHost = true;
             Active = true;
             Me = HostId;
+            Number = Random();
             Players[Me] = new PlayerInfo { Id = Me };
             SaveProfile.Use(true);
             Overlay.OnSessionStarted();
         }
 
-        public static void Join(ITransport t)
+        public static void Join(Func<ITransport> how)
         {
             Close(null);
-            Attach(t);
+            way = how;
+            mine = new Pass { Key = Random() };
+            GoIn();
+        }
+
+        private static int Random() { return UnityEngine.Random.Range(1, int.MaxValue) ^ (Environment.TickCount & 0xFFFE); }
+
+        private static void GoIn()
+        {
+            mine.Visit++;
+            Attach(way());
             IsHost = false;
             joiningSince = Time.realtimeSinceStartup;
+            nextHello = float.MaxValue;
         }
 
         private static void Attach(ITransport t)
         {
+            if (!Reconnecting) ranInBackground = Application.runInBackground;
             transport = t;
             t.Connected += OnConnected;
             t.Disconnected += OnDisconnected;
             t.Data += OnData;
-            ranInBackground = Application.runInBackground;
             Application.runInBackground = true;
             forceStatus = true;
         }
@@ -192,31 +215,72 @@ namespace NeverseenCoop
         /// <summary>Leaves the session. A reason is shown to the player; null means they chose to leave.</summary>
         public static void Close(string reason)
         {
+            if (transport == null && !Reconnecting) return;
+            bool wasIn = Active || Reconnecting;
+            Hang();
+            Reconnecting = false;
+            way = null;
+            Application.runInBackground = ranInBackground; // Alone, the game stops while its window is in the background.
+            Duels.Reset();
+            WorldSync.Forget();
+            if (reason != null) Overlay.Toast(reason, true);
+            if (wasIn) Overlay.OnSessionEnded();
+        }
+
+        /// <summary>Ends the connection, or the attempt to make one.</summary>
+        private static void Hang()
+        {
             if (transport == null) return;
             bool wasActive = Active;
             if (Active) Send(Msg.Bye, All, null);
             ITransport old = transport;
             transport = null;
             Active = false;
-            Application.runInBackground = ranInBackground; // Alone, the game stops while its window is in the background.
             old.Close();
+            if (!wasActive) return; // Nobody was here yet, and what is kept for our return has to stay.
             Lobby.Reset();
             Gifts.Reset();
             Battle.OnSessionClosed();
-            Duels.Reset();
             WorldSync.Reset();
             Players.Clear();
             connToPlayer.Clear();
             playerToConn.Clear();
             lastHeard.Clear();
             strangers.Clear();
+            passes.Clear();
             Rules.Reset();
-            if (reason != null) Overlay.Toast(reason, true);
-            if (wasActive) Overlay.OnSessionEnded();
+        }
+
+        /// <summary>A guest whose connection broke goes on playing and tries to get back in for a while.</summary>
+        private static void Lost(string reason)
+        {
+            Overlay.Toast(reason, true);
+            WorldSync.Keep();
+            Reconnecting = true;
+            Hang();
+            retryUntil = Time.realtimeSinceStartup + RetryFor;
+            nextTry = Time.realtimeSinceStartup + 1f;
+        }
+
+        private static void Failed(string reason)
+        {
+            if (Reconnecting) { Plugin.Log.LogInfo("Not yet: " + reason); Hang(); }
+            else Close(reason);
+        }
+
+        private static void Retry()
+        {
+            if (transport != null) return;
+            float now = Time.realtimeSinceStartup;
+            if (now > retryUntil) { Close(Txt.T("Nie udało się połączyć ponownie", "Could not reconnect")); return; }
+            if (now < nextTry) return;
+            nextTry = now + RetryEvery;
+            GoIn();
         }
 
         public static void Update()
         {
+            if (Reconnecting) Retry();
             if (transport == null) return;
             transport.Poll();
             if (transport == null) return;
@@ -224,7 +288,8 @@ namespace NeverseenCoop
             if (!Active)
             {
                 if (now - joiningSince > HandshakeSeconds)
-                    Close(Txt.T("Nie udało się połączyć: host nie odpowiada", "Could not connect: the host does not answer"));
+                    Failed(Txt.T("Nie udało się połączyć: host nie odpowiada", "Could not connect: the host does not answer"));
+                else if (now >= nextHello) SayHello(); // Steam may drop the first one while the host does not know yet that we are in the lobby.
                 return;
             }
             if (now >= nextPing)
@@ -234,7 +299,7 @@ namespace NeverseenCoop
                 foreach (KeyValuePair<byte, float> heard in new Dictionary<byte, float>(lastHeard))
                 {
                     if (now - heard.Value < TimeoutSeconds) continue;
-                    if (!IsHost) { Close(Txt.T("Utracono połączenie z hostem", "Lost connection to the host")); return; }
+                    if (!IsHost) { Lost(Txt.T("Utracono połączenie z hostem", "Lost connection to the host")); return; }
                     int conn;
                     if (playerToConn.TryGetValue(heard.Key, out conn)) { transport.Kick(conn); RemovePlayer(heard.Key); }
                 }
@@ -303,13 +368,21 @@ namespace NeverseenCoop
         {
             if (IsHost) { strangers[conn] = Time.realtimeSinceStartup; return; }
             joiningSince = Time.realtimeSinceStartup;
-            Overlay.Toast(Txt.T("Połączono, czekam na hosta…", "Connected, waiting for the host…"), false);
+            if (!Reconnecting) Overlay.Toast(Txt.T("Połączono, czekam na hosta…", "Connected, waiting for the host…"), false);
+            SayHello();
+        }
+
+        private static void SayHello()
+        {
+            nextHello = Time.realtimeSinceStartup + HelloEvery;
             transport.Send(0, Pack(w =>
             {
                 w.Write((byte)Msg.Hello);
                 w.Write(All);
                 w.Write(HostId);
                 w.Write(Plugin.Network);
+                w.Write(mine.Key); // Version 2.0 stops reading before this.
+                w.Write(mine.Visit);
             }));
         }
 
@@ -319,9 +392,8 @@ namespace NeverseenCoop
             if (conn == -1) { Close(Txt.T("Steam nie utworzył lobby: ", "Steam did not create a lobby: ") + reason); return; }
             if (!IsHost)
             {
-                Close(Active
-                    ? Txt.T("Rozłączono z hostem", "Disconnected from the host")
-                    : Txt.T("Nie udało się połączyć: ", "Could not connect: ") + reason);
+                if (Active) Lost(Txt.T("Rozłączono z hostem", "Disconnected from the host"));
+                else Failed(Txt.T("Nie udało się połączyć: ", "Could not connect: ") + reason);
                 return;
             }
             strangers.Remove(conn);
@@ -347,7 +419,18 @@ namespace NeverseenCoop
             WorldSync.OnPlayerGone(id);
             Players.Remove(id);
             lastHeard.Remove(id);
+            passes.Remove(id);
         }
+
+        /// <summary>The number a guest keeps for as long as they do not leave by themselves, or 0.</summary>
+        public static int KeyOf(byte id)
+        {
+            Pass p;
+            return passes.TryGetValue(id, out p) ? p.Key : 0;
+        }
+
+        /// <summary>True when there is more in the message than version 2.0 writes.</summary>
+        public static bool HasMore(BinaryReader r) { return r.BaseStream.Position < r.BaseStream.Length; }
 
         private static void OnData(int conn, byte[] packet)
         {
@@ -360,7 +443,12 @@ namespace NeverseenCoop
                     byte to = r.ReadByte();
                     if (IsHost)
                     {
-                        if (type == Msg.Hello) { OnHello(conn, r.ReadString()); return; }
+                        if (type == Msg.Hello)
+                        {
+                            string version = r.ReadString();
+                            OnHello(conn, version, HasMore(r) ? new Pass { Key = r.ReadInt32(), Visit = r.ReadInt32() } : new Pass());
+                            return;
+                        }
                         // The connection decides who is speaking, not the packet.
                         if (!connToPlayer.TryGetValue(conn, out from)) return;
                         packet[1] = from;
@@ -377,8 +465,22 @@ namespace NeverseenCoop
             }
         }
 
-        private static void OnHello(int conn, string version)
+        /// <summary>Whoever comes back does not have to wait until we notice that their old connection is dead.</summary>
+        private static void PutOut(Pass pass, int conn)
         {
+            foreach (KeyValuePair<byte, Pass> p in passes)
+            {
+                if (p.Value.Key != pass.Key || p.Value.Visit == pass.Visit) continue;
+                int old = playerToConn[p.Key];
+                RemovePlayer(p.Key);
+                if (old != conn) transport.Kick(old);
+                return;
+            }
+        }
+
+        private static void OnHello(int conn, string version, Pass pass)
+        {
+            if (pass.Key != 0) PutOut(pass, conn);
             if (connToPlayer.ContainsKey(conn)) return;
             strangers.Remove(conn);
             string problem = null; // In both languages, because the guest may use the other one.
@@ -398,6 +500,7 @@ namespace NeverseenCoop
             playerToConn[id] = conn;
             lastHeard[id] = Time.realtimeSinceStartup;
             Players[id] = new PlayerInfo { Id = id };
+            if (pass.Key != 0) { passes[id] = pass; WorldSync.OnPlayerBack(id, pass.Key); }
             Send(Msg.Welcome, id, w =>
             {
                 w.Write(id);
@@ -426,12 +529,14 @@ namespace NeverseenCoop
                     }
                     Active = true;
                     forceStatus = true;
+                    if (Reconnecting) Overlay.Toast(Txt.T("Połączono ponownie", "Connected again"), false);
+                    Reconnecting = false;
                     SaveProfile.Use(true);
                     Overlay.OnSessionStarted();
                     break;
                 case Msg.Reject:
                     string[] problem = r.ReadString().Split('\n');
-                    Close(problem[Txt.Polish ? 0 : problem.Length - 1]);
+                    Failed(problem[Txt.Polish ? 0 : problem.Length - 1]);
                     break;
                 case Msg.Bye:
                     if (IsHost) RemovePlayer(from);

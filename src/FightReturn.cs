@@ -38,7 +38,7 @@ namespace NeverseenCoop
             offered.Clear();
             wantBack.Clear();
             if (Over) return;
-            LostId = Setup.Id;
+            if (Setup.Id != 0) LostId = Setup.Id; // Otherwise we were back on the island, but not in that fight yet.
             Setup.Id = 0; // From now on it has nothing to do with the fight of the others.
         }
 

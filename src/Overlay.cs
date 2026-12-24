@@ -43,6 +43,7 @@ namespace NeverseenCoop
         private static readonly UiView invitation = new UiView(() => Ui.Hud);
         private static readonly UiView hint = new UiView(() => Ui.Hud);
         private static readonly UiView help = new UiView(() => Ui.Hud);
+        private static readonly UiView retry = new UiView(() => Ui.Hud);
         private static readonly UiView result = new UiView(() => Ui.Hud);
         private static readonly UiView phrases = new UiView(() => Ui.Hud);
         private static readonly UiView messages = new UiView(() => Ui.Notes);
@@ -146,12 +147,12 @@ namespace NeverseenCoop
             int colon = host.LastIndexOf(':');
             if (colon > 0 && int.TryParse(host.Substring(colon + 1), out port)) host = host.Substring(0, colon);
             if (host.Length == 0) return;
-            OnTitleDo(delegate { Session.Join(TcpTransport.Join(host, port)); });
+            OnTitleDo(delegate { Session.Join(() => TcpTransport.Join(host, port)); });
         }
 
         private static void JoinSteam(CSteamID lobby)
         {
-            OnTitleDo(delegate { Session.Join(SteamTransport.Join(lobby)); });
+            OnTitleDo(delegate { Session.Join(() => SteamTransport.Join(lobby)); });
         }
 
         public static void SkipTutorial()
@@ -191,6 +192,7 @@ namespace NeverseenCoop
             ShowInvitation();
             ShowHint();
             ShowHelp();
+            ShowRetry();
             ShowResult();
             ShowPhrases();
             ShowNotes();
@@ -779,6 +781,22 @@ namespace NeverseenCoop
                 Text t = Ui.Write(Ui.Fill(box, "Text"), text, 34, Color.white, Ui.Look.Bold, TextAnchor.MiddleCenter);
                 Ui.Outline(t, 2.5f);
                 box.sizeDelta = new Vector2(t.preferredWidth + 140f, 74f);
+            });
+        }
+
+        /// <summary>The connection broke: the game goes on while we try to get back in.</summary>
+        private static void ShowRetry()
+        {
+            if (!Session.Reconnecting || window.Visible) { retry.Hide(); return; }
+            retry.Show("retry", "", delegate(RectTransform root)
+            {
+                RectTransform box = Ui.Pin(Ui.Node(root, "Retry", 0f, 0f, 640f, 84f), 0.5f, 1f, 0f, -210f);
+                Ui.Plate(box);
+                Ui.Outline(Ui.Write(Ui.Node(box, "Text", 26f, 0f, 390f, 80f), Txt.T("Łączę ponownie…", "Reconnecting…"), 34, Color.white, Ui.Look.Bold, TextAnchor.MiddleLeft), 2.5f);
+                RectTransform stop = Ui.Node(box, "Button", 525f, 41f, 200f, 62f);
+                stop.pivot = new Vector2(0.5f, 0.5f);
+                Ui.Button(stop, Txt.T("PRZERWIJ", "STOP"), "TabMiddle", 28,
+                    Do(delegate { Session.Close(Txt.T("Nie jesteś już połączony", "You are no longer connected")); }));
             });
         }
 

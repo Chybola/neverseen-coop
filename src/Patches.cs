@@ -52,7 +52,7 @@ namespace NeverseenCoop
     [HarmonyPatch(typeof(MainTitle), "Awake")]
     internal static class TitlePatch
     {
-        private static void Prefix() { SaveProfile.Use(Session.Active); }
+        private static void Prefix() { SaveProfile.Use(Session.Active || Session.Reconnecting); }
     }
 
     [HarmonyPatch(typeof(ScenesManager), "NavigateTo")]
@@ -89,7 +89,7 @@ namespace NeverseenCoop
     {
         private static bool Prefix(EscapeMenu __instance)
         {
-            if (!Session.Active) return true;
+            if (!Session.Active && !Session.Reconnecting) return true;
             if (__instance.Visible)
             {
                 bool inside = __instance.menuOptions.Visible || __instance.menuContact.Visible;

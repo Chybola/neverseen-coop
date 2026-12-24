@@ -22,6 +22,8 @@ namespace NeverseenCoop
         private int nextId;
         private bool closed;
         private bool inviteWhenReady;
+        /// <summary>Where we were a guest last, and with whom. When the host leaves, Steam makes another guest the owner of the lobby.</summary>
+        private static CSteamID lastLobby = CSteamID.Nil, lastHost = CSteamID.Nil;
 
         private CallResult<LobbyCreated_t> lobbyCreated;
         private CallResult<LobbyEnter_t> lobbyEntered;
@@ -127,6 +129,13 @@ namespace NeverseenCoop
             }
             lobby = new CSteamID(e.m_ulSteamIDLobby);
             hostId = SteamMatchmaking.GetLobbyOwner(lobby);
+            if (lobby == lastLobby && hostId != lastHost)
+            {
+                pending.Enqueue(delegate { if (Disconnected != null) Disconnected(0, Txt.T("hosta już tam nie ma", "the host is no longer there")); });
+                return;
+            }
+            lastLobby = lobby;
+            lastHost = hostId;
             byConn[0] = hostId;
             bySteam[hostId.m_SteamID] = 0;
             pending.Enqueue(delegate { if (Connected != null) Connected(0); });

@@ -21,7 +21,7 @@ namespace NeverseenCoop
     [BepInPlugin("neverseen.coop", "Neverseen Co-op", Version)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "2.0.0";
+        public const string Version = "2.1.0";
         /// <summary>Changes only when two versions could no longer play together.</summary>
         public const string Network = "2.0.0";
         public const int MaxPlayers = 4;

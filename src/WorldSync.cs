@@ -146,6 +146,9 @@ namespace NeverseenCoop
         private struct Pending { public int Seq; public float Delta; }
         private struct Receipt { public float Price; public float Until; }
 
+        /// <summary>How things stood when our connection broke.</summary>
+        private class Break { public int Island, Seq; public float Money; public List<Pending> Unsent; }
+
         private const float SaveEvery = 15f;
 
         private static World known;
@@ -157,6 +160,12 @@ namespace NeverseenCoop
         private static readonly Dictionary<byte, int> ackedSeq = new Dictionary<byte, int>();
         private static World arrivedWorld;
         private static double arrivedMoney;
+        /// <summary>Tells the islands of different hosts and save slots apart. 0 when the host has version 2.0.</summary>
+        private static int island;
+        private static int arrivedSeq;
+        private static Break kept;
+        /// <summary>The last payment that came in from each guest who may still be back, by their key.</summary>
+        private static readonly Dictionary<int, int> remembered = new Dictionary<int, int>();
         /// <summary>Our island and gold when we came in. What we earn before the host is there gets added to the shared island.</summary>
         private static World before;
         private static float moneyBefore;
@@ -186,15 +195,37 @@ namespace NeverseenCoop
             missedWorld = new World();
             missedMoney = 0f;
             leaving = false;
+            island = 0;
+            remembered.Clear();
         }
 
-        /// <summary>The next player with this number starts counting from the beginning.</summary>
-        public static void OnPlayerGone(byte id) { ackedSeq.Remove(id); }
+        /// <summary>A guest whose connection broke notes what the host may not have heard of. A later break before we were back changes nothing.</summary>
+        public static void Keep()
+        {
+            if (!Synced || island == 0) return;
+            kept = new Break { Island = island, Seq = moneySeq, Money = Game.Save.money.Value, Unsent = new List<Pending>(pendingMoney) };
+        }
+
+        public static void Forget() { kept = null; }
+
+        /// <summary>The next player with this number starts counting from the beginning, unless it is the same one again.</summary>
+        public static void OnPlayerGone(byte id)
+        {
+            int seq, key = Session.KeyOf(id);
+            if (key != 0 && ackedSeq.TryGetValue(id, out seq)) remembered[key] = seq;
+            ackedSeq.Remove(id);
+        }
+
+        public static void OnPlayerBack(byte id, int key)
+        {
+            int seq;
+            if (remembered.TryGetValue(key, out seq)) ackedSeq[id] = seq;
+        }
 
         /// <summary>The game was just saved and goes to the title screen, so what arrives from now on would be lost here.</summary>
         public static void Leave()
         {
-            leaving = Session.Active;
+            leaving = Session.Active || Session.Reconnecting;
             Synced = false;
         }
 
@@ -206,8 +237,8 @@ namespace NeverseenCoop
 
         public static void Update()
         {
+            if (Game.Scene == ScenesId.MainTitle) { leaving = false; kept = null; }
             if (!Session.Active) return;
-            if (Game.Scene == ScenesId.MainTitle) leaving = false;
             if (!OnIsland)
             {
                 Synced = false;
@@ -308,8 +339,9 @@ namespace NeverseenCoop
                     if (!OnIsland) break; // Would be outdated by the time we get there; we ask for it then.
                     arrivedWorld = World.Read(r);
                     arrivedMoney = r.ReadDouble();
-                    int seq = r.ReadInt32();
-                    pendingMoney.RemoveAll(p => p.Seq <= seq);
+                    arrivedSeq = r.ReadInt32();
+                    island = Session.HasMore(r) ? r.ReadInt32() : 0;
+                    pendingMoney.RemoveAll(p => p.Seq <= arrivedSeq);
                     if (Synced) TakeOver();
                     break;
                 case Msg.WorldDelta:
@@ -365,7 +397,7 @@ namespace NeverseenCoop
                 if (id == Session.Me || (to != Session.All && to != id)) continue;
                 int seq;
                 ackedSeq.TryGetValue(id, out seq);
-                Session.Send(Msg.WorldFull, id, w => { world.Write(w); w.Write((double)Game.Save.money.Value); w.Write(seq); });
+                Session.Send(Msg.WorldFull, id, w => { world.Write(w); w.Write((double)Game.Save.money.Value); w.Write(seq); w.Write(Session.Number ^ (SaveSystem.CurrentSlot << 28)); });
             }
         }
 
@@ -383,7 +415,17 @@ namespace NeverseenCoop
         {
             if (!Synced) SaveProfile.BackupCurrentSlot();
             World earned = before == null ? new World() : World.Capture().Since(before);
-            float gained = before == null ? 0f : Mathf.Max(Game.Save.money.Value - moneyBefore, -(float)arrivedMoney);
+            float gained = before == null ? 0f : Game.Save.money.Value - moneyBefore;
+            if (!Synced && kept != null && kept.Island == island)
+            {
+                // Back on the same island. Whatever it lacks we did since the break or could not tell in time, and the same goes for the gold.
+                earned = World.Capture();
+                gained = Game.Save.money.Value - kept.Money;
+                foreach (Pending p in kept.Unsent) if (p.Seq > arrivedSeq) gained += p.Delta;
+                moneySeq = kept.Seq;
+            }
+            kept = null;
+            gained = Mathf.Max(gained, -(float)arrivedMoney);
             before = null;
             Apply(arrivedWorld, true);
             sharedMoney = arrivedMoney;
