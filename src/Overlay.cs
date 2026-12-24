@@ -300,7 +300,7 @@ namespace NeverseenCoop
             else if (page == Page.Settings)
                 window.Show("settings" + tab, SettingsState(), BuildSettings);
             else if (Session.Active && page == Page.Solo && OnTitle) window.Show("solo", SoloHeroes.ToSolo + "/" + SoloHeroes.Found.Count + "/" + freeSlot + Session.IsHost, BuildSolo);
-            else if (Session.Active && page == Page.Goals) window.Show("goals", Goals.Changes + "/" + Goals.Shown, BuildGoals);
+            else if (Session.Active && page == Page.Goals) window.Show("goals", Goals.Changes + "/" + Goals.Shown + Daily.Done, BuildGoals);
             else if (Session.Active && page == Page.Journal) window.Show("journal", Journal.Total + "", BuildJournal);
             else if (Session.Active && page == Page.Card && Session.Get(cardOf) != null) window.Show("card" + cardOf, CardState(), BuildCard);
             else if (Session.Active && page == Page.Race && Race.InCamp && Race.CanAsk) window.Show("trainings", "", BuildRaceChoice);
@@ -468,7 +468,7 @@ namespace NeverseenCoop
         {
             string state = "";
             foreach (PlayerInfo p in Session.Players.Values) state += PlayerState(p) + Feats.Badges(p);
-            state += Goals.Shown;
+            state += Goals.Shown + "" + Daily.Shown;
             if (Session.Steam == null || !Session.IsHost) return state;
             if (friendsOpen && Time.realtimeSinceStartup - friendsAt > 10f)
             {
@@ -484,7 +484,7 @@ namespace NeverseenCoop
         private static string PlayerState(PlayerInfo p)
         {
             return LookOf(p) + (p.HasHero ? "h" : "") + (p.CanJoin ? "j" : "") + (p.InTutorial ? "t" : "") + (p.Away ? "a" : "")
-                + p.Level + "/" + (int)p.Scene + "/" + p.DuelsWon + "/" + (int)(CatchUp.Bonus(p) * 100f) + "|";
+                + p.Level + "/" + (int)p.Scene + "/" + p.DuelsWon + "/" + (int)(CatchUp.Bonus(p) * 100f) + "/" + Feats.TitleOf(p) + "|";
         }
 
         public static string LookOf(PlayerInfo p)
@@ -527,7 +527,7 @@ namespace NeverseenCoop
                 Ui.Button(more[1], Txt.T("DZIENNIK", "JOURNAL"), "TabMiddle", 28, Do(delegate { page = Page.Journal; }));
                 Ui.Button(more[2], Txt.T("REKORDY", "RECORDS"), "TabMiddle", 28, Do(delegate { page = Page.Records; }));
                 Ui.Button(more[3], Txt.T("USTAWIENIA", "SETTINGS"), "TabMiddle", 28, Do(OpenSettings));
-                if (!Goals.Shown) goals.Off();
+                if (!Goals.Shown && !Daily.Shown) goals.Off();
             }
             RectTransform[] end = w.Body.Split(2, 84f, 10f);
             Ui.Button(end[0], Txt.T("WRÓĆ DO GRY", "BACK TO THE GAME"), steam ? "TabMiddle" : "ButtonRed", 30, CloseWindow);
@@ -597,6 +597,7 @@ namespace NeverseenCoop
             {
                 state += PlayerState(p);
                 foreach (int record in p.Records) state += record + ",";
+                foreach (int depth in p.Depths) state += depth + ";";
             }
             return state;
         }
@@ -604,12 +605,13 @@ namespace NeverseenCoop
         private static void BuildRecords(RectTransform root)
         {
             const float First = 270f, Height = 78f;
-            UiWindow w = Window(root, 1180f, Txt.T("REKORDY TRENINGÓW", "TRAINING RECORDS"), CloseWindow);
-            RectTransform[] kinds = w.Body.Split(Records.Kinds.Length, 72f, 20f);
+            UiWindow w = Window(root, 1180f, Txt.T("REKORDY", "RECORDS"), CloseWindow);
+            bool endless = recordKind == Records.Kinds.Length;
+            RectTransform[] kinds = w.Body.Split(Records.Kinds.Length + 1, 72f, 20f);
             for (int k = 0; k < kinds.Length; k++)
             {
                 int kind = k;
-                Ui.Button(kinds[k], Records.KindName(k).ToUpper(), k == recordKind ? "TabMiddleSelected" : "TabMiddle", 30, Do(delegate { recordKind = kind; }));
+                Ui.Button(kinds[k], k == Records.Kinds.Length ? "ENDLESS" : Records.KindName(k).ToUpper(), k == recordKind ? "TabMiddleSelected" : "TabMiddle", 30, Do(delegate { recordKind = kind; }));
             }
             float width = (w.Body.Width - First) / Session.Players.Count;
             RectTransform heads = w.Body.Row(104f, 10f);
@@ -620,17 +622,19 @@ namespace NeverseenCoop
                 Ui.Portrait(Ui.Node(head, "Face", width / 2f - 34f, 0f, 68f, 68f), p);
                 Ui.Outline(Ui.Write(Ui.Node(head, "Name", 4f, 70f, width - 8f, 34f), Session.NameOf(p.Id).ToUpper(), 27, p.Color, Ui.Look.Bold, TextAnchor.MiddleCenter), 2f);
             }
-            for (int t = 0; t < Records.Trainings.Length; t++)
+            if (endless) w.Body.Text(Txt.T("Najdalszy wygrany etap, osobno dla każdej wielkości drużyny.", "The farthest stage won, for every size of a party."), 27, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 12f);
+            for (int t = 0; t < (endless ? Depths.Count : Records.Trainings.Length); t++)
             {
-                int index = recordKind * Records.Trainings.Length + t, best = 1;
-                foreach (PlayerInfo p in Session.Players.Values) best = Mathf.Max(best, p.Records[index]);
+                int index = endless ? t : recordKind * Records.Trainings.Length + t, best = 1;
+                Func<PlayerInfo, int> of = p => endless ? p.Depths[index] : p.Records[index];
+                foreach (PlayerInfo p in Session.Players.Values) best = Mathf.Max(best, of(p));
                 RectTransform row = w.Body.Row(Height, 8f);
                 Ui.Picture(row, "Slot", Color.white);
-                Ui.Write(Ui.Node(row, "Training", 26f, 0f, First - 30f, Height - 2f), Records.TrainingName(t), 32, Ui.Pale, Ui.Look.Bold, TextAnchor.MiddleLeft);
+                Ui.Write(Ui.Node(row, "Training", 26f, 0f, First - 30f, Height - 2f), endless ? Depths.Name(t) : Records.TrainingName(t), 32, Ui.Pale, Ui.Look.Bold, TextAnchor.MiddleLeft);
                 column = 0;
                 foreach (PlayerInfo p in Session.Players.Values)
                 {
-                    int value = p.Records[index];
+                    int value = of(p);
                     Text text = Ui.Write(Ui.Node(row, "Value", First + width * column++, 0f, width, Height - 2f), value > 0 ? value.ToString() : "-",
                         value == best ? 40 : 32, value == best ? Ui.Gold : Ui.Pale, value == best ? Ui.Look.Bold : Ui.Look.Plain, TextAnchor.MiddleCenter);
                     if (value == best) Ui.Outline(text, 2.5f);
@@ -883,13 +887,16 @@ namespace NeverseenCoop
             placeTexts.Clear();
             foreach (PlayerInfo p in Session.Players.Values)
             {
-                RectTransform row = Ui.Node(list, "Player", 0f, y, 330f, RowHeight);
+                string title = Feats.TitleOf(p);
+                float height = title == null ? RowHeight : RowHeight + 20f;
+                RectTransform row = Ui.Node(list, "Player", 0f, y, 330f, height);
                 Ui.Plate(row);
                 Ui.Portrait(Ui.Node(row, "Face", 5f, 4f, 57f, 57f), p);
                 Ui.Outline(Ui.Write(Ui.Node(row, "Name", 74f, 4f, 190f, 34f), Session.NameOf(p.Id), 27, p.Color, Ui.Look.Bold, TextAnchor.MiddleLeft), 2f);
-                placeTexts[p.Id] = Ui.Write(Ui.Node(row, "Place", 74f, 33f, 240f, 26f), Txt.Place(p), 22, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleLeft);
+                if (title != null) Ui.Write(Ui.Node(row, "Title", 74f, 32f, 240f, 26f), title, 21, Ui.Gold, Ui.Look.Bold, TextAnchor.MiddleLeft);
+                placeTexts[p.Id] = Ui.Write(Ui.Node(row, "Place", 74f, height - 33f, 240f, 26f), Txt.Place(p), 22, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleLeft);
                 if (p.HasHero) Ui.Outline(Ui.Write(Ui.Node(row, "Level", 260f, 4f, 56f, 34f), p.Level.ToString(), 27, Color.white, Ui.Look.Bold, TextAnchor.MiddleRight), 2f);
-                y += RowHeight + 5f;
+                y += height + 5f;
             }
             Ui.Button(HudButton(list, y), Txt.T("MENU CO-OP (", "CO-OP MENU (") + Plugin.MenuKey + ")", "TabMiddle", 24, delegate { IsOpen = true; });
             Ui.Button(HudButton(list, y + 64f), Txt.T("WIADOMOŚĆ (", "MESSAGE (") + Plugin.MessageKey + ")", "TabMiddle", 24, delegate { Saying = !saying; });
@@ -1041,6 +1048,7 @@ namespace NeverseenCoop
                 RectTransform box = Ui.Pin(Ui.Node(root, "Window", 0f, 0f, 620f, 100f), 0.5f, 0.5f, 290f, 40f);
                 Ui.Picture(box, "FramePopUp", Color.white);
                 UiColumn c = new UiColumn(box, 54f, 44f, 512f);
+                EmoteRow(c);
                 for (int i = 0; i < Chat.Count; i++)
                 {
                     int index = i;

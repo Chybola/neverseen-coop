@@ -177,16 +177,24 @@ namespace NeverseenCoop
         public static bool PutSolo(int slot, string data)
         {
             if (solo == null || ReadSolo(slot).Length > 0) return false;
-            string fresh = Path.Combine(CoopFolder, "writing");
+            string fresh = Path.Combine(CoopFolder, "writing"), target = solo + slot;
+            byte[] before = File.Exists(target) ? File.ReadAllBytes(target) : null;
+            bool done = false;
             try
             {
                 File.WriteAllText(fresh, data);
                 EncryptionSystem.EncryptFile(fresh);
                 if (ReadCopy(fresh) != data) return false;
-                File.Copy(fresh, solo + slot, true);
-                return true;
+                File.Copy(fresh, target, true);
+                return done = ReadCopy(target) == data;
             }
-            finally { File.Delete(fresh); }
+            finally
+            {
+                File.Delete(fresh);
+                // The game does not even start with half a save, so nothing of the kind may stay behind.
+                if (!done && before != null) File.WriteAllBytes(target, before);
+                else if (!done) File.Delete(target);
+            }
         }
 
         public static bool Readable(int slot)

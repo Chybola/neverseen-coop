@@ -47,6 +47,10 @@ namespace NeverseenCoop
 
         // Told by Msg.Card, so everybody before version 3.0 leaves these empty.
         public float[] Feats = new float[NeverseenCoop.Feats.Count];
+        /// <summary>The badge whose title this hero wears, counted from 1, or 0 for none.</summary>
+        public int Title;
+        /// <summary>The farthest stages in the endless fights with 2, 3 and 4 players.</summary>
+        public readonly int[] Depths = new int[NeverseenCoop.Depths.Count];
         /// <summary>Has not touched the keyboard or the mouse for a while.</summary>
         public bool Away;
         /// <summary>We have heard their deeds before, so whatever is new in them has just happened.</summary>

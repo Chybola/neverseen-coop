@@ -10,7 +10,7 @@ using system;
 namespace NeverseenCoop
 {
     /// <summary>What a hero has done together with others. The order is the order in messages and must stay.</summary>
-    public enum Feat { Wins, Kills, Champions, Dangerous, Combo, Evades, Raises, Duels, Races, Fish, Goals }
+    public enum Feat { Wins, Kills, Champions, Dangerous, Combo, Evades, Raises, Duels, Races, Fish, Goals, /* since 4.0: */ Bosses, Cups, Days, Endless }
 
     /// <summary>
     /// The deeds of a hero in co-op and the badges for them. They are saved in the hero's own co-op slot,
@@ -20,14 +20,18 @@ namespace NeverseenCoop
     {
         public const int Tiers = 3;
         public const string Key = "coopFeats";
+        private const string Title = "title";
         private const float AwayAfter = 180f;
+        /// <summary>The badge that brings a title, silver.</summary>
+        public const int TitleTier = 2;
 
         public static readonly int Count = Enum.GetValues(typeof(Feat)).Length;
 
         private static readonly int[][] needed =
         {
             new[] { 5, 25, 100 }, new[] { 50, 300, 1500 }, new[] { 3, 15, 50 }, new[] { 1, 10, 40 }, new[] { 4, 7, 12 }, new[] { 25, 150, 600 },
-            new[] { 1, 10, 30 }, new[] { 1, 5, 20 }, new[] { 1, 5, 20 }, new[] { 10, 50, 200 }, new[] { 3, 15, 50 }
+            new[] { 1, 10, 30 }, new[] { 1, 5, 20 }, new[] { 1, 5, 20 }, new[] { 10, 50, 200 }, new[] { 3, 15, 50 },
+            new[] { 1, 5, 20 }, new[] { 1, 3, 10 }, new[] { 2, 10, 40 }, new[] { 5, 15, 40 }
         };
 
         private static Dictionary<string, float> mine = Empty();
@@ -40,7 +44,8 @@ namespace NeverseenCoop
         {
             Dictionary<string, float> empty = new Dictionary<string, float>();
             foreach (string name in Enum.GetNames(typeof(Feat))) empty[name] = 0f;
-            foreach (string name in Goals.Keys) empty[name] = 0f;
+            foreach (string[] more in new[] { Goals.Keys, Daily.Keys, Depths.Keys }) foreach (string name in more) empty[name] = 0f;
+            empty[Title] = 0f;
             return empty;
         }
 
@@ -50,9 +55,19 @@ namespace NeverseenCoop
 
         public static float Mine(Feat feat) { return mine[names[(int)feat]]; }
 
-        public static void Add(Feat feat) { if (Counting) Set(feat, Mine(feat) + 1f); }
+        public static void Add(Feat feat)
+        {
+            if (!Counting) return;
+            Set(feat, Mine(feat) + 1f);
+            Daily.Did(feat, 0f);
+        }
 
-        public static void Best(Feat feat, float value) { if (Counting && value > Mine(feat)) Set(feat, value); }
+        public static void Best(Feat feat, float value)
+        {
+            if (!Counting) return;
+            if (value > Mine(feat)) Set(feat, value);
+            Daily.Did(feat, value);
+        }
 
         private static void Set(Feat feat, float value)
         {
@@ -101,8 +116,60 @@ namespace NeverseenCoop
                 case Feat.Duels: return Txt.T("Wygrane pojedynki", "Duels won");
                 case Feat.Races: return Txt.T("Wygrane zawody", "Contests won");
                 case Feat.Fish: return Txt.T("Złowione ryby", "Fish caught");
-                default: return Txt.T("Cele drużyny", "Team goals");
+                case Feat.Goals: return Txt.T("Cele drużyny", "Team goals");
+                case Feat.Bosses: return Txt.T("Bossowie drużynowi", "Team bosses");
+                case Feat.Cups: return Txt.T("Wygrane turnieje", "Tournaments won");
+                case Feat.Days: return Txt.T("Wyzwania dnia", "Challenges of the day");
+                default: return Txt.T("Najdalej w Endless", "Farthest in Endless");
             }
+        }
+
+        // ---------------------------------------------------------------- titles
+
+        /// <summary>What a silver badge lets a hero call themself.</summary>
+        public static string TitleFor(Feat feat)
+        {
+            switch (feat)
+            {
+                case Feat.Wins: return Txt.T("Stara gwardia", "Old Guard");
+                case Feat.Kills: return Txt.T("Postrach potworów", "Monster Bane");
+                case Feat.Champions: return Txt.T("Koszmar hersztów", "Champion Hunter");
+                case Feat.Dangerous: return Txt.T("Bez strachu", "Fearless");
+                case Feat.Combo: return Txt.T("Maszyna do combo", "Combo Machine");
+                case Feat.Evades: return Txt.T("Żywa tarcza", "Living Shield");
+                case Feat.Raises: return Txt.T("Dobry duch", "Guardian Angel");
+                case Feat.Duels: return Txt.T("Postrach areny", "Terror of the Arena");
+                case Feat.Races: return Txt.T("Błyskawica", "Lightning");
+                case Feat.Fish: return Txt.T("Złota rybka", "Golden Fish");
+                case Feat.Goals: return Txt.T("Dusza drużyny", "Soul of the Team");
+                case Feat.Bosses: return Txt.T("Pogromca bossów", "Boss Slayer");
+                case Feat.Cups: return Txt.T("Gwiazda turniejów", "Tournament Star");
+                case Feat.Days: return Txt.T("Codzienna forma", "Daily Hero");
+                default: return Txt.T("Nie do zdarcia", "Unstoppable");
+            }
+        }
+
+        /// <summary>The title that somebody wears and has earned, or null. 1 stands for the first badge.</summary>
+        public static string TitleOf(PlayerInfo p)
+        {
+            return p.Title > 0 && p.Title <= Count && Tier((Feat)(p.Title - 1), p.Feats[p.Title - 1]) >= TitleTier ? TitleFor((Feat)(p.Title - 1)) : null;
+        }
+
+        /// <summary>The titles we may choose from. 0 means none.</summary>
+        public static List<int> MyTitles()
+        {
+            List<int> list = new List<int> { 0 };
+            for (int i = 0; i < Count; i++) if (Tier((Feat)i, Mine((Feat)i)) >= TitleTier) list.Add(i + 1);
+            return list;
+        }
+
+        public static void NextTitle(int step)
+        {
+            List<int> list = MyTitles();
+            int at = Mathf.Max(0, list.IndexOf((int)mine[Title]));
+            mine[Title] = list[(at + step + list.Count) % list.Count];
+            untold = true;
+            next = 0f;
         }
 
         public static string TierName(int tier)
@@ -145,11 +212,15 @@ namespace NeverseenCoop
             if (!untold) return;
             untold = false;
             for (int i = 0; i < Count; i++) me.Feats[i] = mine[names[i]];
+            for (int i = 0; i < Depths.Count; i++) me.Depths[i] = (int)mine[Depths.Keys[i]];
+            me.Title = (int)mine[Title];
             Session.Send(Msg.Card, Session.All, w =>
             {
                 w.Write(me.Away);
                 w.Write((byte)Count);
                 foreach (float feat in me.Feats) w.Write(feat);
+                w.Write((byte)me.Title); // Version 3.0 stops reading before this.
+                foreach (int depth in me.Depths) w.Write(depth);
             });
         }
 
@@ -169,6 +240,9 @@ namespace NeverseenCoop
                 if (!first && now > old) Overlay.Toast(p.Name + Txt.T(" zdobywa odznakę: ", " earns a badge: ") + Name((Feat)i) + " (" + TierName(now) + ")", false);
             }
             p.Card = true;
+            if (!Session.HasMore(r)) return;
+            p.Title = r.ReadByte();
+            for (int i = 0; i < Depths.Count; i++) p.Depths[i] = r.ReadInt32();
         }
     }
 

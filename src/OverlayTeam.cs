@@ -66,9 +66,13 @@ namespace NeverseenCoop
                 }
                 if (faster > 0) Ui.Write(Ui.Node(row, "Faster", 286f, 54f, 110f, 34f), "+" + faster + "% XP", 24, Ui.Gold, Ui.Look.Plain, TextAnchor.MiddleLeft);
             }
-            Ui.Write(Ui.Node(row, "Place", 404f, p.DuelsWon > 0 ? 14f : 0f, 220f, p.DuelsWon > 0 ? 36f : 98f), Txt.Place(p), 27, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleLeft);
+            string title = Feats.TitleOf(p);
+            int lines = 1 + (title != null ? 1 : 0) + (p.DuelsWon > 0 ? 1 : 0);
+            float line = 30f, y = 49f - lines * line / 2f;
+            if (title != null) { Ui.Write(Ui.Node(row, "Title", 404f, y, 220f, line), title, 24, Ui.Gold, Ui.Look.Bold, TextAnchor.MiddleLeft); y += line; }
+            Ui.Write(Ui.Node(row, "Place", 404f, y, 220f, line), Txt.Place(p), lines == 1 ? 27 : 25, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleLeft);
             if (p.DuelsWon > 0)
-                Ui.Write(Ui.Node(row, "Duels", 404f, 50f, 220f, 32f), Txt.T("wygrane pojedynki: ", "duels won: ") + p.DuelsWon, 23, Ui.Gold, Ui.Look.Plain, TextAnchor.MiddleLeft);
+                Ui.Write(Ui.Node(row, "Duels", 404f, y + line, 220f, line), Txt.T("wygrane pojedynki: ", "duels won: ") + p.DuelsWon, 23, Ui.Gold, Ui.Look.Plain, TextAnchor.MiddleLeft);
             UiButton card = RowButton(row, id == Session.Me ? 0f : 276f, 126f, Txt.T("KARTA", "CARD"), delegate { cardOf = id; page = Page.Card; });
             if (!p.HasHero) card.Off();
             if (id == Session.Me) return;
@@ -98,10 +102,10 @@ namespace NeverseenCoop
 
         private static void BuildCard(RectTransform root)
         {
-            const float Line = 54f;
+            const float Line = 50f;
             PlayerInfo p = Session.Get(cardOf);
             bool me = p.Id == Session.Me;
-            UiWindow w = Window(root, 1180f, Session.NameOf(p.Id).ToUpper(), CloseWindow);
+            UiWindow w = Window(root, 1180f, Session.NameOf(p.Id).ToUpper() + (Feats.TitleOf(p) == null ? "" : ", " + Feats.TitleOf(p)), CloseWindow);
             RectTransform top = w.Body.Row(186f, 16f);
             Ui.Portrait(Ui.Node(top, "Face", 0f, 0f, 186f, 186f), p);
             string[] about =
@@ -127,13 +131,14 @@ namespace NeverseenCoop
                     int value = Mathf.FloorToInt(p.Feats[i]), tier = Feats.Tier(feat, value);
                     RectTransform cell = Ui.Node(area, "Feat", i / rows * (width + 16f), i % rows * Line, width, Line - 6f);
                     Ui.Picture(cell, "Slot", Color.white).raycastTarget = false;
-                    for (int t = 0; t < Feats.Tiers; t++) Diamond(cell, 24f + t * 25f, 23f, 13f, Feats.TierColor(t < tier ? t + 1 : 0));
+                    for (int t = 0; t < Feats.Tiers; t++) Diamond(cell, 24f + t * 25f, 21f, 13f, Feats.TierColor(t < tier ? t + 1 : 0));
                     Ui.Write(Ui.Node(cell, "Name", 98f, 0f, width - 240f, Line - 8f), Feats.Name(feat), 26, tier > 0 ? Ui.Pale : Color.Lerp(Ui.Pale, Ui.Faded, 0.4f), Ui.Look.Bold, TextAnchor.MiddleLeft);
                     Ui.Write(Ui.Node(cell, "Value", width - 150f, 0f, 134f, Line - 8f), tier == Feats.Tiers ? value.ToString() : value + " / " + Feats.Next(feat, value), 25,
                         tier == Feats.Tiers ? Ui.Gold : Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleRight);
                 }
             }
 
+            if (me) TitleRow(w);
             RectTransform[] b = w.Body.Split(me ? 1 : 4, 84f, 0f);
             if (me) b[0].sizeDelta = new Vector2(320f, 84f);
             else
@@ -208,6 +213,7 @@ namespace NeverseenCoop
         private static void BuildGoals(RectTransform root)
         {
             UiWindow w = Window(root, 900f, Txt.T("CELE DRUŻYNY", "TEAM GOALS"), CloseWindow);
+            if (Daily.Shown) DailyRow(w);
             w.Body.Text(Txt.T("Liczy się to, co robi każdy z Was. Za każdy cel: złoto do wspólnej kasy i 20% poziomu dla każdego.",
                 "Whatever any of you does counts. Every goal brings gold for all and 20% of a level for each of you."), 28, Ui.Ink, Ui.Look.Plain, TextAnchor.MiddleCenter, 18f);
             if (!Goals.Shown) w.Body.Text(Txt.T("Teraz nie ma żadnych celów. Host musi mieć wersję 3.0 lub nowszą.", "There are no goals right now. The host needs version 3.0 or later."), 28, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 18f);

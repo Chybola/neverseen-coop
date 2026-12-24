@@ -84,6 +84,7 @@ namespace NeverseenCoop
         public static void Hear(byte from, BinaryReader r)
         {
             int index = r.ReadByte();
+            if (index >= Emotes.First) { Emotes.Show(from, index - Emotes.First); return; }
             if (index >= Count) return;
             Show(from, Phrase(index));
             Overlay.Ping();

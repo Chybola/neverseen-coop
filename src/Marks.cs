@@ -236,16 +236,35 @@ namespace NeverseenCoop
             return at.HasValue ? at.Value + new Vector2(0f, higher) : at;
         }
 
-        /// <summary>What somebody says, over their hero in a fight or over their face in town and on the map. False when neither is there.</summary>
-        public static bool Bubble(byte who, string text)
+        /// <summary>Hangs something over a player, or gives nothing when we cannot see them.</summary>
+        private static Tag Says(byte who, float seconds, float width, float height)
         {
-            if (!Plugin.ShowBubbles || !Ui.Ready || !Game.InWorld) return false;
-            if (!(Battle.On && Battle.Current.BodyOf(who) != null) && !Whereabouts.FaceOf(who).HasValue) return false;
-            Tag tag = Hang("bubble" + who, 3.5f + text.Length / 15f, delegate
+            if (!Plugin.ShowBubbles || !Ui.Ready || !Game.InWorld) return null;
+            if (!(Battle.On && Battle.Current.BodyOf(who) != null) && !Whereabouts.FaceOf(who).HasValue) return null;
+            return Hang("bubble" + who, seconds, delegate
             {
                 if (!Battle.On) return Whereabouts.FaceOf(who);
                 return Above(Battle.Current.BodyOf(who), 14f);
-            }, Yes, 320f, 60f);
+            }, Yes, width, height);
+        }
+
+        /// <summary>A small picture instead of words.</summary>
+        public static bool Emote(byte who, int which)
+        {
+            Tag tag = Says(who, 3f, 118f, 118f);
+            if (tag == null) return false;
+            RectTransform picture = Ui.Fill(tag.Node, "Picture");
+            picture.pivot = new Vector2(0.5f, 0.5f);
+            Ui.Icon(picture, Emotes.Picture(which));
+            picture.DOPunchRotation(new Vector3(0f, 0f, 16f), 1.4f, 5).SetUpdate(true);
+            return true;
+        }
+
+        /// <summary>What somebody says, over their hero in a fight or over their face in town and on the map. False when neither is there.</summary>
+        public static bool Bubble(byte who, string text)
+        {
+            Tag tag = Says(who, 3.5f + text.Length / 15f, 320f, 60f);
+            if (tag == null) return false;
             Ui.Picture(Ui.Fill(tag.Node, "Paper"), "FramePaper", Color.white).raycastTarget = false;
             RectTransform area = Ui.Fill(tag.Node, "Text");
             area.offsetMin = new Vector2(24f, 6f);

@@ -183,6 +183,7 @@ namespace NeverseenCoop
         {
             if (Duel || !victory || Returning) return;
             Feats.Add(Feat.Wins);
+            if (CombatManager.IsEndless) Depths.Reached(Setup.Party.Count, Setup.EndlessIndex + 1);
             if (Setup.Danger > 0) Feats.Add(Feat.Dangerous);
             if (!IsLeader) return;
             Goals.Count(Goal.Wins);

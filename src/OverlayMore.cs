@@ -49,6 +49,51 @@ namespace NeverseenCoop
             if (page == pages - 1) next.Off();
         }
 
+        // ---------------------------------------------------------------- titles, emotes and the challenge of the day
+
+        /// <summary>On our own card: which title we wear.</summary>
+        private static void TitleRow(UiWindow w)
+        {
+            RectTransform row = w.Body.Row(72f, 14f);
+            Ui.Picture(row, "Slot", Color.white);
+            if (Feats.MyTitles().Count < 2)
+            {
+                Ui.Write(Ui.Fill(row, "Text"), Txt.T("Srebrna odznaka daje tytuł, który widać obok imienia.", "A silver badge brings a title that is shown beside your name."), 27, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleCenter);
+                return;
+            }
+            string title = Feats.TitleOf(Session.Get(Session.Me));
+            Ui.Write(Ui.Node(row, "Name", 28f, 0f, 300f, 70f), Txt.T("Tytuł obok imienia", "Title beside the name"), 28, Ui.Pale, Ui.Look.Bold, TextAnchor.MiddleLeft);
+            Ui.Outline(Ui.Write(Ui.Node(row, "Title", 430f, 0f, 500f, 70f), title ?? Txt.T("bez tytułu", "no title"), 32, title == null ? Ui.Pale : Ui.Gold, Ui.Look.Bold, TextAnchor.MiddleCenter), 2f);
+            StepButton(row, "Title less", 390f, "<", delegate { Feats.NextTitle(-1); }).transform.localPosition += new Vector3(0f, 6f, 0f);
+            StepButton(row, "Title more", 970f, ">", delegate { Feats.NextTitle(1); }).transform.localPosition += new Vector3(0f, 6f, 0f);
+        }
+
+        /// <summary>Above the ready messages.</summary>
+        private static void EmoteRow(UiColumn c)
+        {
+            RectTransform[] cells = c.Split(Emotes.Count, 70f, 12f);
+            for (int i = 0; i < cells.Length; i++)
+            {
+                int which = i;
+                cells[i].name = "Emote " + i;
+                Ui.Button(cells[i], "", "TabMiddle", 20, Do(delegate { Saying = false; Emotes.Say(which); }));
+                Ui.Icon(Ui.Pin(Ui.Node(cells[i], "Icon", 0f, 0f, 54f, 54f), 0.5f, 0.5f, 0f, 2f), Emotes.Picture(i));
+            }
+        }
+
+        private static void DailyRow(UiWindow w)
+        {
+            w.Body.Heading(Txt.T("WYZWANIE DNIA", "CHALLENGE OF THE DAY"), 8f);
+            RectTransform row = w.Body.Row(92f, 8f);
+            Ui.Picture(row, "Slot", Color.white);
+            Ui.Outline(Ui.Write(Ui.Node(row, "Text", 28f, 6f, 540f, 52f), Daily.Text, 34, Daily.Over ? Ui.Gold : Color.white, Ui.Look.Bold, TextAnchor.MiddleLeft), 2f);
+            Ui.Outline(Ui.Write(Ui.Node(row, "Count", row.sizeDelta.x - 208f, 6f, 180f, 52f), Daily.Done + " / " + Daily.Need, 34, Daily.Over ? Ui.Gold : Color.white, Ui.Look.Bold, TextAnchor.MiddleRight), 2f);
+            Bar(row, 28f, 64f, row.sizeDelta.x - 56f, 10f, (float)Daily.Done / Daily.Need);
+            w.Body.Text(Daily.Over ? Txt.T("Zrobione! Jutro będzie nowe.", "Done! There will be a new one tomorrow.")
+                : Txt.T("Dziś takie samo dla wszystkich. Nagroda: złoto i pół poziomu.", "The same for everybody today. Your reward: gold and half a level."), 26, Ui.Faded, Ui.Look.Plain, TextAnchor.MiddleCenter, 16f);
+            w.Body.Heading(Txt.T("CELE DRUŻYNY", "TEAM GOALS"), 8f);
+        }
+
         // ---------------------------------------------------------------- a vote about gold
 
         private static void BuildVote(RectTransform root)
