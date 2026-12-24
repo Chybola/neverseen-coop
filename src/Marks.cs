@@ -190,7 +190,7 @@ namespace NeverseenCoop
 
         private static void ShowPlace(byte who, Vector3 at)
         {
-            Draw(Hang("place" + who, PlaceFor, () => OnScreen(at), Yes, 300f, 76f), who, Txt.T("TUTAJ!", "HERE!"));
+            Draw(Hang("place" + who, PlaceFor, () => OnScreen(at), Yes, 300f, 132f), who, Txt.T("TUTAJ!", "HERE!"));
         }
 
         private static void ShowEnemy(byte who, FighterEnemy enemy)
@@ -205,9 +205,17 @@ namespace NeverseenCoop
         {
             PlayerInfo p = Session.Get(who);
             Color color = p == null ? Ui.Pale : p.Color;
+            float free = tag.Node.sizeDelta.y - 76f; // A place gets a pole, so that the plate does not hide what stands there.
+            if (free > 0f)
+            {
+                RectTransform pole = Ui.Pin(Ui.Node(tag.Node, "Pole", 0f, 0f, 5f, free + 26f), 0.5f, 0f, 0f, 0f);
+                pole.pivot = new Vector2(0.5f, 0f);
+                pole.anchoredPosition = Vector2.zero;
+                Ui.Picture(pole, null, color).raycastTarget = false;
+            }
             RectTransform tip = Ui.Pin(Ui.Node(tag.Node, "Tip", 0f, 0f, 24f, 24f), 0.5f, 0f, 0f, 0f);
             tip.pivot = new Vector2(0.5f, 0.5f);
-            tip.anchoredPosition = new Vector2(0f, 18f);
+            tip.anchoredPosition = new Vector2(0f, 18f + free);
             tip.localRotation = Quaternion.Euler(0f, 0f, 45f);
             Ui.Picture(tip, null, color).raycastTarget = false;
             RectTransform box = Ui.Pin(Ui.Node(tag.Node, "Box", 0f, 0f, 300f, 50f), 0.5f, 1f, 0f, 0f);
@@ -228,11 +236,11 @@ namespace NeverseenCoop
             return at.HasValue ? at.Value + new Vector2(0f, higher) : at;
         }
 
-        /// <summary>What somebody says, over their hero in a fight or over their face in town and on the map.</summary>
-        public static void Bubble(byte who, string text)
+        /// <summary>What somebody says, over their hero in a fight or over their face in town and on the map. False when neither is there.</summary>
+        public static bool Bubble(byte who, string text)
         {
-            if (!Plugin.ShowBubbles || !Ui.Ready || !Game.InWorld) return;
-            if (!(Battle.On && Battle.Current.BodyOf(who) != null) && !Whereabouts.FaceOf(who).HasValue) return;
+            if (!Plugin.ShowBubbles || !Ui.Ready || !Game.InWorld) return false;
+            if (!(Battle.On && Battle.Current.BodyOf(who) != null) && !Whereabouts.FaceOf(who).HasValue) return false;
             Tag tag = Hang("bubble" + who, 3.5f + text.Length / 15f, delegate
             {
                 if (!Battle.On) return Whereabouts.FaceOf(who);
@@ -245,6 +253,7 @@ namespace NeverseenCoop
             Text t = Ui.Write(area, text, 25, Ui.Ink, Ui.Look.Bold, TextAnchor.MiddleCenter);
             tag.Node.sizeDelta = new Vector2(Mathf.Clamp(t.preferredWidth + 60f, 120f, 380f), 60f);
             tag.Node.sizeDelta = new Vector2(tag.Node.sizeDelta.x, Mathf.Max(60f, t.preferredHeight + 32f));
+            return true;
         }
 
         public static void Champion(FighterEnemy e, Func<bool> alive)

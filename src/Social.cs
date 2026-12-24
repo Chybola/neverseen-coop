@@ -77,7 +77,7 @@ namespace NeverseenCoop
             Lines.Add(new Line { Name = Session.NameOf(from), Text = text, Color = p == null ? Ui.Pale : p.Color });
             if (Lines.Count > Remembered) Lines.RemoveAt(0);
             Total++;
-            Marks.Bubble(from, text);
+            if (Marks.Bubble(from, text) && Battle.On && !Battle.Current.Over) return; // Seen right where the eyes are in a fight.
             Overlay.Toast((me ? Txt.T("Ty", "You") : Session.NameOf(from)) + ": " + text, false, 4f + text.Length / 15f, true);
         }
 

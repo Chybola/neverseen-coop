@@ -953,6 +953,13 @@ namespace NeverseenCoop
             });
         }
 
+        private static bool HasExtra(Fight fight) { return fight.BestCombo > 1 || fight.Setup.Danger > 0; }
+
+        private static float ResultHeight(Fight fight)
+        {
+            return fight.Duel ? 150f : 98f + fight.Scores.Count * 48f + (HasExtra(fight) ? 38f : 0f);
+        }
+
         /// <summary>After a fight: who did what, or how the duels stand.</summary>
         private static void ShowResult()
         {
@@ -981,8 +988,8 @@ namespace NeverseenCoop
                 list.Sort((a, b) => b.Value.Damage.CompareTo(a.Value.Damage));
                 int mostKills = 1, mostEvades = 1;
                 foreach (KeyValuePair<byte, Fight.Score> s in list) { mostKills = Mathf.Max(mostKills, s.Value.Kills); mostEvades = Mathf.Max(mostEvades, s.Value.Evades); }
-                bool extra = fight.BestCombo > 1 || fight.Setup.Danger > 0;
-                RectTransform box = Ui.Pin(Ui.Node(root, "Result", 0f, 0f, 590f, 98f + list.Count * 48f + (extra ? 38f : 0f)), 0f, 1f, 24f, -150f);
+                bool extra = HasExtra(fight);
+                RectTransform box = Ui.Pin(Ui.Node(root, "Result", 0f, 0f, 590f, ResultHeight(fight)), 0f, 1f, 24f, -150f);
                 Ui.Plate(box);
                 Ui.Outline(Ui.Write(Ui.Node(box, "Title", 20f, 12f, 300f, 40f), Txt.T("TA WALKA", "THIS FIGHT"), 30, Ui.Gold, Ui.Look.Loud, TextAnchor.MiddleLeft), 2f);
                 Ui.Write(Ui.Node(box, "Damage", 210f, 50f, 140f, 28f), Txt.T("obrażenia", "damage"), 22, Ui.Pale, Ui.Look.Plain, TextAnchor.MiddleRight);
@@ -1086,26 +1093,28 @@ namespace NeverseenCoop
             bool below = window.Visible || saying && !Battle.On;
             if (below && shown.Count > 1) shown.RemoveRange(0, shown.Count - 1);
             if (shown.Count == 0) { messages.Hide(); return; }
-            float x = below ? 372f : 24f;
-            string state = below + "|";
+            // In a fight the health of our heroes is where the notes usually are, so they go to the top, below the result.
+            float top = !Battle.On || below ? 0f : result.Visible ? 160f + ResultHeight(Battle.Current) : 140f;
+            float x = below ? 372f : 24f, widest = top > 0f ? 480f : 1100f;
+            string state = below + "/" + top + "|";
             foreach (Note n in shown) state += n.Text + "|";
             messages.Show("notes", state, delegate(RectTransform root)
             {
-                float y = below ? 24f : 330f; // Beside or above the portrait of the hero.
+                float y = top > 0f ? top : below ? 24f : 330f; // Beside or above the portrait of the hero.
                 for (int i = shown.Count - 1; i >= 0; i--)
                 {
                     Note n = shown[i];
-                    RectTransform box = Ui.Pin(Ui.Node(root, "Note", 0f, 0f, 400f, 70f), 0f, 0f, x, y);
+                    RectTransform box = Ui.Pin(Ui.Node(root, "Note", 0f, 0f, 400f, 70f), 0f, top > 0f ? 1f : 0f, x, top > 0f ? -y : y);
                     Ui.Picture(Ui.Fill(box, "Paper"), "FramePaper", Color.white).raycastTarget = false;
                     RectTransform area = Ui.Fill(box, "Text");
                     area.offsetMin = new Vector2(40f, 4f);
                     area.offsetMax = new Vector2(-40f, 0f);
                     Text t = Ui.Write(area, n.Text, 29, n.Error ? new Color(0.63f, 0.11f, 0.03f) : Ui.Ink, Ui.Look.Bold, TextAnchor.MiddleCenter);
-                    box.sizeDelta = new Vector2(Mathf.Min(t.preferredWidth + 90f, 1100f), 70f);
+                    box.sizeDelta = new Vector2(Mathf.Min(t.preferredWidth + 90f, widest), 70f);
                     box.sizeDelta = new Vector2(box.sizeDelta.x, Mathf.Max(70f, t.preferredHeight + 34f));
                     if (!n.Shown)
                     {
-                        box.anchoredPosition = new Vector2(-box.sizeDelta.x, y);
+                        box.anchoredPosition = new Vector2(-box.sizeDelta.x, box.anchoredPosition.y);
                         box.DOAnchorPosX(x, 0.35f).SetEase(Ease.OutCubic).SetUpdate(true);
                     }
                     n.Shown = true;
